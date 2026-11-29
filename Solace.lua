@@ -3264,7 +3264,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	Solace.Instance("UIPadding", {
 		Parent = TabHolder,
-		PaddingLeft = UDim.new(0, 0),
+		PaddingLeft = UDim.new(0, 6),
 		PaddingRight = UDim.new(0, 8),
 		PaddingTop = UDim.new(0, 8),
 	})
