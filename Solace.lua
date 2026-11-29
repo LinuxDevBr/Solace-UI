@@ -1980,7 +1980,6 @@ local function resolveKeyProviders(keyConfig)
 end
 
 local SATVIB_IMAGE = "rbxassetid://4155801252"
-local TAB_OUTLINE_IMAGE = "rbxassetid://131126436897551"
 local CHECKER_IMAGE = "rbxassetid://14204231522"
 
 local function parseColor(value)
@@ -3579,22 +3578,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Transparency = 0.5,
 		})
 
-		local TabOutline = Solace.Instance("ImageLabel", {
-			Parent = TabBtn,
-			Name = "Outline",
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 0),
-			Size = UDim2.new(1, 1, 1, 1),
-			Image = TAB_OUTLINE_IMAGE,
-			ImageColor3 = Color3.fromRGB(255, 255, 255),
-			ImageTransparency = 1,
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Rect.new(512, 512, 512, 512),
-			SliceScale = math.max((9 - 1) / 310, 0.0001),
-			ZIndex = 2,
-		})
-
 		local TabIcon
 		if config.Icon then
 			local resolvedIcon = resolveIcon(config.Icon)
@@ -3749,16 +3732,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					end
 				end
 
-				if oldTab.Outline then
-					local outlineTween = TweenService:Create(
-						oldTab.Outline,
-						TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-						{ ImageTransparency = 1 }
-					)
-					addTween(outlineTween)
-					outlineTween:Play()
-				end
-
 				if oldTab.Icon then
 					local tween = TweenService:Create(oldTab.Icon, tweenInfoShrink, {
 						ImageColor3 = Color3.fromRGB(180, 180, 180),
@@ -3818,14 +3791,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					strokeGradient:Destroy()
 				end
 			end
-
-			local outlineTween = TweenService:Create(
-				TabOutline,
-				TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ ImageTransparency = 0.75 }
-			)
-			addTween(outlineTween)
-			outlineTween:Play()
 
 			if TabIcon then
 				TabIcon.ImageTransparency = 0
@@ -3887,7 +3852,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Button = TabBtn,
 			Text = TabText,
 			Icon = TabIcon,
-			Outline = TabOutline,
 			Content = TabContent,
 			Elements = {},
 			DropdownClosers = {},
