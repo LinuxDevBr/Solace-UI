@@ -1974,7 +1974,11 @@ local function createSpringMotor(initialValue, onStep)
 		if connection then
 			return
 		end
-		connection = addConnection(RunService.RenderStepped:Connect(function(deltaTime)
+		connection = RunService.RenderStepped:Connect(function(deltaTime)
+			if isDestroyed then
+				stop()
+				return
+			end
 			local angular = frequency * 2 * math.pi
 			local offset = motor.Value - target
 			local decay = math.exp(-angular * deltaTime)
@@ -1988,7 +1992,7 @@ local function createSpringMotor(initialValue, onStep)
 			if complete then
 				stop()
 			end
-		end))
+		end)
 	end
 
 	function motor.SetInstant(value)
@@ -2000,6 +2004,33 @@ local function createSpringMotor(initialValue, onStep)
 	end
 
 	return motor
+end
+
+local function createSelectorBar(parent, x, selected, zIndex)
+	local bar = Solace.Instance("Frame", {
+		Parent = parent,
+		BackgroundColor3 = Solace.AccentColor,
+		BackgroundTransparency = selected and 0 or 1,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, x, 0.5, 0),
+		Size = UDim2.new(0, 4, 0, selected and 14 or 6),
+		ZIndex = zIndex,
+	})
+	Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 2) })
+	local sizeMotor = createSpringMotor(selected and 14 or 6, function(value)
+		bar.Size = UDim2.new(0, 4, 0, value)
+	end)
+	local transparencyMotor = createSpringMotor(selected and 0 or 1, function(value)
+		bar.BackgroundTransparency = value
+	end)
+	return {
+		Instance = bar,
+		Set = function(isSelected)
+			sizeMotor.SetGoal(isSelected and 14 or 6, 6)
+			transparencyMotor.SetGoal(isSelected and 0 or 1, 8)
+		end,
+	}
 end
 
 local function playOpenAnimation(frame, targetTransparency)
@@ -2355,10 +2386,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			selectorText.Text = tostring(provider.Name)
 			for index, row in ipairs(rows) do
 				local selected = index == selectedProvider
-				TweenService:Create(row.Button, tweenInfo, {
-					BackgroundColor3 = selected and Solace.AccentColor or Solace.FrameColor,
-					BackgroundTransparency = selected and 0.14 or 0.55,
-				}):Play()
+				row.Bar.Set(selected)
 				TweenService:Create(row.Label, tweenInfo, {
 					TextColor3 = selected and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(185, 185, 185),
 				}):Play()
@@ -2403,7 +2431,7 @@ function Solace.ValidateKeySystem(keyConfig)
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 5,
 			})
-			rows[index] = { Button = row, Label = label }
+			rows[index] = { Button = row, Label = label, Bar = createSelectorBar(row, 0, index == selectedProvider, 5) }
 			addConnection(row.MouseButton1Click:Connect(function()
 				if validating then
 					return
@@ -4759,7 +4787,25 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				tween:Play()
 			end
 
+			local optionItems = {}
+
+			local function SetOptionSelected(option, selected)
+				local item = optionItems[option]
+				if not item then
+					return
+				end
+				item.Bar.Set(selected)
+				local colorTween = TweenService:Create(
+					item.Button,
+					TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+					{ TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140) }
+				)
+				addTween(colorTween)
+				colorTween:Play()
+			end
+
 			local function PopulateOptions()
+				optionItems = {}
 				for _, child in ipairs(OptionsHolder:GetChildren()) do
 					if child:IsA("TextButton") or child:IsA("TextLabel") then
 						child:Destroy()
@@ -4808,128 +4854,34 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 							CornerRadius = UDim.new(0, 9),
 						})
 
-						local OptHighlightBar = Solace.Instance("Frame", {
-							Parent = OptBtn,
-							BackgroundColor3 = Solace.AccentColor,
-							BackgroundTransparency = 0,
-							BorderSizePixel = 0,
-							Size = isSelected and UDim2.new(0, 4, 0, 20) or UDim2.new(0, 0, 0, 20),
-							Position = UDim2.new(0, 0, 0.5, -10),
-							ZIndex = 4,
-							Visible = true,
-						})
-
-						Solace.Instance("UICorner", {
-							Parent = OptHighlightBar,
-							CornerRadius = UDim.new(0, 9),
-						})
+						local optionBar = createSelectorBar(OptBtn, 0, isSelected, 4)
+						optionItems[opt] = { Button = OptBtn, Bar = optionBar }
 
 						local textAnimTween = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-						if isSelected then
-							OptBtn.TextColor3 = Color3.fromRGB(140, 140, 140)
-							local tween = TweenService:Create(OptBtn, textAnimTween, {
-								TextColor3 = Color3.fromRGB(255, 255, 255),
-							})
-							addTween(tween)
-							tween:Play()
-						else
-							OptBtn.TextColor3 = Color3.fromRGB(90, 90, 90)
-							local tween = TweenService:Create(OptBtn, textAnimTween, {
-								TextColor3 = Color3.fromRGB(140, 140, 140),
-							})
-							addTween(tween)
-							tween:Play()
-						end
+						OptBtn.TextColor3 = isSelected and Color3.fromRGB(140, 140, 140) or Color3.fromRGB(90, 90, 90)
+						local textTween = TweenService:Create(OptBtn, textAnimTween, {
+							TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
+						})
+						addTween(textTween)
+						textTween:Play()
 
 						addConnection(OptBtn.MouseButton1Click:Connect(function()
 							if IsMulti then
 								local index = table.find(SelectedValues, opt)
-								local tweenInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-								local colorTween = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
 								if index then
 									table.remove(SelectedValues, index)
-
-									local tween1 = TweenService:Create(OptBtn, colorTween, {
-										TextColor3 = Color3.fromRGB(140, 140, 140),
-									})
-									addTween(tween1)
-									tween1:Play()
-
-									do
-										local tween2 = TweenService:Create(OptHighlightBar, tweenInfo, {
-											Size = UDim2.new(0, 0, 0, 20),
-										})
-										addTween(tween2)
-										tween2:Play()
-									end
 								else
 									table.insert(SelectedValues, opt)
-
-									local tween1 = TweenService:Create(OptBtn, colorTween, {
-										TextColor3 = Color3.fromRGB(255, 255, 255),
-									})
-									addTween(tween1)
-									tween1:Play()
-
-									do
-										local tween2 = TweenService:Create(OptHighlightBar, tweenInfo, {
-											Size = UDim2.new(0, 4, 0, 20),
-										})
-										addTween(tween2)
-										tween2:Play()
-									end
 								end
-
+								SetOptionSelected(opt, index == nil)
 								UpdateSelectedText()
 								FireCallback()
-							else
-								if opt ~= SelectedValue then
-									SelectedValue = opt
-									UpdateSelectedText()
-
-									for _, btn in ipairs(OptionsHolder:GetChildren()) do
-										if btn:IsA("TextButton") then
-											local btnHighlightBar = btn:FindFirstChild("Frame")
-											local tweenInfo =
-												TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-											local colorTween =
-												TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-											if btn.Text == tostring(opt) then
-												local tween1 = TweenService:Create(btn, colorTween, {
-													TextColor3 = Color3.fromRGB(255, 255, 255),
-												})
-												addTween(tween1)
-												tween1:Play()
-
-												if btnHighlightBar then
-													local tween2 = TweenService:Create(btnHighlightBar, tweenInfo, {
-														Size = UDim2.new(0, 4, 0, 20),
-													})
-													addTween(tween2)
-													tween2:Play()
-												end
-											else
-												local tween1 = TweenService:Create(btn, colorTween, {
-													TextColor3 = Color3.fromRGB(140, 140, 140),
-												})
-												addTween(tween1)
-												tween1:Play()
-
-												if btnHighlightBar then
-													local tween2 = TweenService:Create(btnHighlightBar, tweenInfo, {
-														Size = UDim2.new(0, 0, 0, 20),
-													})
-													addTween(tween2)
-													tween2:Play()
-												end
-											end
-										end
-									end
-
-									FireCallback()
-								end
+							elseif opt ~= SelectedValue then
+								SetOptionSelected(SelectedValue, false)
+								SelectedValue = opt
+								SetOptionSelected(opt, true)
+								UpdateSelectedText()
+								FireCallback()
 							end
 						end))
 					end
