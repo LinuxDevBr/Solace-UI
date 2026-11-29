@@ -32,7 +32,7 @@ local UI = Solace.Create({
 			{
 				Type = "Platoboost",
 				Name = "Platoboost",
-				Icon = "https://",
+				Icon = "https://raw.githubusercontent.com/LinuxDevBr/Solace-UI/main/assets/platoboost.png",
 				ServiceId = 0000,
 				Secret = "",
 			},
