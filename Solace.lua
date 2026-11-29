@@ -1955,44 +1955,31 @@ local function resolveKeyProviders(keyConfig)
 	return providers
 end
 
-local function playOpenAnimation(frame, scaleObject, targetScale)
-	local gui = frame.Parent
-	local margin = math.max(targetScale, 1) * 1.1
-	local group = Solace.Instance("CanvasGroup", {
-		Parent = gui,
-		AnchorPoint = frame.AnchorPoint,
-		Position = frame.Position,
-		Size = UDim2.new(0, frame.Size.X.Offset * margin + 20, 0, frame.Size.Y.Offset * margin + 20),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		GroupTransparency = 1,
-		ZIndex = frame.ZIndex,
-	})
-	local finalPosition = frame.Position
-	frame.Parent = group
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	scaleObject.Scale = targetScale * 0.95
+local function playOpenAnimation(frame, targetTransparency)
+	local finalSize = frame.Size
+	local clipsDescendants = frame.ClipsDescendants
+	frame:SetAttribute("Opening", true)
+	frame.ClipsDescendants = true
+	frame.Size = UDim2.new(finalSize.X.Scale, finalSize.X.Offset, 0, 100)
+	frame.BackgroundTransparency = 1
 
-	local fadeTween = TweenService:Create(
-		group,
-		TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ GroupTransparency = 0 }
+	local sizeTween = TweenService:Create(
+		frame,
+		TweenInfo.new(0.8, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		{ Size = finalSize }
 	)
-	local scaleTween = TweenService:Create(
-		scaleObject,
-		TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-		{ Scale = targetScale }
+	local backgroundTween = TweenService:Create(
+		frame,
+		TweenInfo.new(0.4, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+		{ BackgroundTransparency = targetTransparency }
 	)
-	addTween(fadeTween)
-	addTween(scaleTween)
-	fadeTween:Play()
-	scaleTween:Play()
-	scaleTween.Completed:Once(function()
-		if group.Parent then
-			frame.Parent = gui
-			frame.Position = finalPosition
-			group:Destroy()
-		end
+	addTween(sizeTween)
+	addTween(backgroundTween)
+	sizeTween:Play()
+	backgroundTween:Play()
+	sizeTween.Completed:Once(function()
+		frame.ClipsDescendants = clipsDescendants
+		frame:SetAttribute("Opening", nil)
 	end)
 end
 
@@ -2082,7 +2069,6 @@ function Solace.ValidateKeySystem(keyConfig)
 		Active = true,
 	})
 	Solace.Instance("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 10) })
-	local panelScale = Solace.Instance("UIScale", { Parent = panel, Scale = 1 })
 	Solace.Instance("UIPadding", {
 		Parent = panel,
 		PaddingTop = UDim.new(0, 16),
@@ -2403,7 +2389,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	end
 	addKeyDragConnection(panel.InputBegan:Connect(function(input)
 		if
-			panel.Parent == keyGui
+			not panel:GetAttribute("Opening")
 			and (
 				input.UserInputType == Enum.UserInputType.MouseButton1
 				or input.UserInputType == Enum.UserInputType.Touch
@@ -2485,7 +2471,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 		validating = false
 	end))
-	playOpenAnimation(panel, panelScale, 1)
+	playOpenAnimation(panel, Solace.UITransparency)
 	while keyGui.Parent and not accepted and not isDestroyed do
 		task.wait()
 	end
@@ -2823,7 +2809,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	task.defer(function()
 		ProtectGui(SolaceUI)
 		SolaceUI.Parent = parent
-		playOpenAnimation(Main, MainUIScale, Solace.UIScale)
+		playOpenAnimation(Main, Solace.UITransparency)
 
 		if isDebugUser() then
 			local loadTime = tick() - Solace.Debug.StartTime
@@ -2848,7 +2834,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	addConnection(ResizeHandle.InputBegan:Connect(function(input)
 		if
-			Main.Parent == SolaceUI
+			not Main:GetAttribute("Opening")
 			and (
 				input.UserInputType == Enum.UserInputType.MouseButton1
 				or input.UserInputType == Enum.UserInputType.Touch
@@ -2897,7 +2883,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local function setupDragHandlers(frame)
 		addConnection(frame.InputBegan:Connect(function(input)
 			if
-				Main.Parent == SolaceUI
+				not Main:GetAttribute("Opening")
 				and (
 					input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch
