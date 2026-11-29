@@ -1962,7 +1962,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	local hasProviderChoice = #providers > 1
 	local panel = Solace.Instance("Frame", {
 		Parent = keyGui,
-		Size = UDim2.new(0, 390, 0, hasProviderChoice and 280 or 240),
+		Size = UDim2.new(0, 410, 0, hasProviderChoice and 246 or 210),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = Solace.MainFrameColor,
@@ -1975,8 +1975,8 @@ function Solace.ValidateKeySystem(keyConfig)
 		"UIPadding",
 		{
 			Parent = panel,
-			PaddingTop = UDim.new(0, 18),
-			PaddingBottom = UDim.new(0, 18),
+			PaddingTop = UDim.new(0, 16),
+			PaddingBottom = UDim.new(0, 16),
 			PaddingLeft = UDim.new(0, 22),
 			PaddingRight = UDim.new(0, 22),
 		}
@@ -1985,7 +1985,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		"UIListLayout",
 		{
 			Parent = panel,
-			Padding = UDim.new(0, 10),
+			Padding = UDim.new(0, 8),
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}
@@ -1994,7 +1994,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		"TextLabel",
 		{
 			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 26),
 			BackgroundTransparency = 1,
 			FontFace = Solace.CustomFontBold,
 			Text = tostring(keyTitle),
@@ -2008,7 +2008,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		"TextLabel",
 		{
 			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 38),
+			Size = UDim2.new(1, 0, 0, 32),
 			BackgroundTransparency = 1,
 			FontFace = Solace.CustomFont,
 			Text = keyConfig.Description or "Enter your key to continue.",
@@ -2024,7 +2024,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		BackgroundColor3 = Solace.FrameColor,
 		BackgroundTransparency = 0.45,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 32),
 		ZIndex = 3,
 		LayoutOrder = 4,
 	})
@@ -2080,7 +2080,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		"TextLabel",
 		{
 			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 28),
+			Size = UDim2.new(1, 0, 0, 22),
 			BackgroundTransparency = 1,
 			FontFace = Solace.CustomFont,
 			Text = "",
@@ -2093,7 +2093,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	)
 	local actions = Solace.Instance(
 		"Frame",
-		{ Parent = panel, Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 6 }
+		{ Parent = panel, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 6 }
 	)
 	local getButton = Solace.Instance(
 		"TextButton",
@@ -2133,7 +2133,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	if hasProviderChoice then
 		local providerBar = Solace.Instance("Frame", {
 			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 30),
+			Size = UDim2.new(1, 0, 0, 28),
 			BackgroundTransparency = 1,
 			LayoutOrder = 3,
 		})
