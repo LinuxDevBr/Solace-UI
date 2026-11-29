@@ -1152,10 +1152,10 @@ Solace.CurrentActiveSlider = nil
 Solace.ActiveNotifications = {}
 Solace.NotificationCounter = 0
 
-Solace.FrameTransparency = 0.66
+Solace.FrameTransparency = 0.62
 Solace.FrameColor = Color3.fromRGB(42, 42, 42)
 Solace.TabSelectedColor = Color3.fromRGB(42, 42, 42)
-Solace.TabSelectedTransparency = 0.66
+Solace.TabSelectedTransparency = 0.62
 Solace.MainFrameColor = Color3.fromRGB(24, 24, 24)
 Solace.AccentColor = Color3.fromRGB(0, 120, 212)
 Solace.UITransparency = 0.1
@@ -3648,7 +3648,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		local ContainerListLayout = Solace.Instance("UIListLayout", {
 			Parent = Container,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 4),
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			VerticalAlignment = Enum.VerticalAlignment.Top,
 			SortOrder = Enum.SortOrder.LayoutOrder,
