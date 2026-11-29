@@ -1,12 +1,9 @@
 local interfaceName = "IsRunning"
-local isRunning = getgenv()[interfaceName] or _G[interfaceName]
-
-if isRunning then
+if getgenv()[interfaceName] then
 	return
 end
 
 getgenv()[interfaceName] = true
-_G[interfaceName] = true
 
 local safeClone = cloneref or clonereference or function(x)
 	return x
@@ -26,35 +23,13 @@ getgenv().LPH_NO_VIRTUALIZE = LPH_NO_VIRTUALIZE or function(f)
 end
 
 local ExecutorName = identifyexecutor and identifyexecutor() or "Unknown"
-local RequiredFunctions = {
-	"makefolder",
-	"writefile",
-	"readfile",
-	"isfolder",
-	"isfile",
-	"delfile",
-	"listfiles",
-}
-local IsCompatible = true
 
-for _, funcName in ipairs(RequiredFunctions) do
-	local func = getgenv()[funcName] or _G[funcName]
-	if not func then
-		IsCompatible = false
-		break
-	end
-end
-
-if not IsCompatible then
-	print(ExecutorName .. " is not compatible with the interface. Save/load features will not work.")
-end
-
-local readfile = readfile or getgenv().readfile or _G.readfile
-local writefile = writefile or getgenv().writefile or _G.writefile
-local isfolder = isfolder or getgenv().isfolder or _G.isfolder
-local makefolder = makefolder or getgenv().makefolder or _G.makefolder
-local delfile = delfile or getgenv().delfile or _G.delfile
-local listfiles = listfiles or getgenv().listfiles or _G.listfiles
+local readfile = readfile or getgenv().readfile
+local writefile = writefile or getgenv().writefile
+local isfolder = isfolder or getgenv().isfolder
+local makefolder = makefolder or getgenv().makefolder
+local delfile = delfile or getgenv().delfile
+local listfiles = listfiles or getgenv().listfiles
 
 local function safeEnsureFolder(folder)
 	if not isfolder then
@@ -70,8 +45,7 @@ local function safeWriteFile(path, data)
 	if not writefile then
 		return false
 	end
-	local ok = pcall(writefile, path, data)
-	return ok
+	return (pcall(writefile, path, data))
 end
 
 local function safeReadFile(path)
@@ -89,8 +63,7 @@ local function safeDeleteFile(path)
 	if not delfile then
 		return false
 	end
-	local ok = pcall(delfile, path)
-	return ok
+	return (pcall(delfile, path))
 end
 
 local function safeListFiles(folder)
@@ -1273,165 +1246,114 @@ function Solace.ValidateResizeSize(width, height)
 	return width, height
 end
 
-function Solace.SaveResizeSettings()
-	local ok, err = pcall(function()
-		local json = HttpService:JSONEncode({
-			Width = Solace.SavedResize.Width,
-			Height = Solace.SavedResize.Height,
-		})
-		safeEnsureFolder(Solace.ConfigFolder)
-		safeWriteFile(Solace.ConfigFolder .. "/resize.json", json)
-	end)
-	if not ok then
-		print("Error saving resize settings:", err)
+local function saveSettingsFile(fileName, data)
+	safeEnsureFolder(Solace.ConfigFolder)
+	return safeWriteFile(Solace.ConfigFolder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
+end
+
+local function loadSettingsFile(fileName)
+	local json = safeReadFile(Solace.ConfigFolder .. "/" .. fileName .. ".json")
+	if not json then
+		return nil
 	end
-	return ok, err
+	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
+	if ok and type(data) == "table" then
+		return data
+	end
+	return nil
+end
+
+function Solace.SaveResizeSettings()
+	return saveSettingsFile("resize", {
+		Width = Solace.SavedResize.Width,
+		Height = Solace.SavedResize.Height,
+	})
 end
 
 function Solace.LoadResizeSettings()
-	local ok, err = pcall(function()
-		local json = safeReadFile(Solace.ConfigFolder .. "/resize.json")
-		if not json then
-			return
-		end
-		local data = HttpService:JSONDecode(json)
+	local data = loadSettingsFile("resize")
+	if data then
 		Solace.SavedResize.Width, Solace.SavedResize.Height = Solace.ValidateResizeSize(
 			tonumber(data.Width) or Solace.DefaultResize.Width,
 			tonumber(data.Height) or Solace.DefaultResize.Height
 		)
-	end)
-	if not ok then
-		print("Error loading resize settings:", err)
 	end
 end
 
 function Solace.SaveAutoLoadSettings()
-	local ok, err = pcall(function()
-		local json = HttpService:JSONEncode({
-			Enabled = Solace.AutoLoadEnabled,
-			ConfigName = Solace.AutoLoadConfig,
-		})
-		safeEnsureFolder(Solace.ConfigFolder)
-		safeWriteFile(Solace.ConfigFolder .. "/autoload.json", json)
-	end)
-	if not ok then
-		print("Error saving autoload settings:", err)
-	end
-	return ok, err
+	return saveSettingsFile("autoload", {
+		Enabled = Solace.AutoLoadEnabled,
+		ConfigName = Solace.AutoLoadConfig,
+	})
 end
 
 function Solace.LoadAutoLoadSettings()
-	local ok, err = pcall(function()
-		local json = safeReadFile(Solace.ConfigFolder .. "/autoload.json")
-		if not json then
-			return
-		end
-		local autoLoadData = HttpService:JSONDecode(json)
-		Solace.AutoLoadEnabled = autoLoadData.Enabled == true
-		Solace.AutoLoadConfig = autoLoadData.ConfigName or ""
-		if Solace.AutoLoadConfig ~= "" and Solace.AutoLoadEnabled then
-			local configPath = Solace.ConfigFolder .. "/" .. Solace.AutoLoadConfig .. ".json"
-			if not safeReadFile(configPath) then
-				Solace.AutoLoadConfig = ""
-				Solace.AutoLoadEnabled = false
-				Solace.SaveAutoLoadSettings()
-			end
-		end
-	end)
-	if not ok then
-		print("Error loading autoload settings:", err)
+	local data = loadSettingsFile("autoload")
+	if not data then
+		return
+	end
+	Solace.AutoLoadEnabled = data.Enabled == true
+	Solace.AutoLoadConfig = data.ConfigName or ""
+	if
+		Solace.AutoLoadEnabled
+		and Solace.AutoLoadConfig ~= ""
+		and not safeReadFile(Solace.ConfigFolder .. "/" .. Solace.AutoLoadConfig .. ".json")
+	then
+		Solace.AutoLoadConfig = ""
+		Solace.AutoLoadEnabled = false
+		Solace.SaveAutoLoadSettings()
 	end
 end
 
 function Solace.SavePrivacySettings()
-	local ok, err = pcall(function()
-		local json = HttpService:JSONEncode({ Enabled = Solace.PrivacyEnabled })
-		safeEnsureFolder(Solace.ConfigFolder)
-		safeWriteFile(Solace.ConfigFolder .. "/privacy.json", json)
-	end)
-	if not ok then
-		print("Error saving privacy settings:", err)
-	end
-	return ok, err
+	return saveSettingsFile("privacy", { Enabled = Solace.PrivacyEnabled })
 end
 
 function Solace.LoadPrivacySettings()
-	local ok, err = pcall(function()
-		local json = safeReadFile(Solace.ConfigFolder .. "/privacy.json")
-		if not json then
-			return
-		end
-		local data = HttpService:JSONDecode(json)
+	local data = loadSettingsFile("privacy")
+	if data then
 		Solace.PrivacyEnabled = data.Enabled == true
-	end)
-	if not ok then
-		print("Error loading privacy settings:", err)
 	end
 end
 
 function Solace.SaveUITransparencySettings()
-	local ok, err = pcall(function()
-		local json = HttpService:JSONEncode({ Transparency = Solace.UITransparency })
-		safeEnsureFolder(Solace.ConfigFolder)
-		safeWriteFile(Solace.ConfigFolder .. "/uitransparency.json", json)
-	end)
-	if not ok then
-		print("Error saving UI transparency settings:", err)
-	end
-	return ok, err
+	return saveSettingsFile("uitransparency", { Transparency = Solace.UITransparency })
 end
 
 function Solace.LoadUITransparencySettings()
-	local ok, err = pcall(function()
-		local json = safeReadFile(Solace.ConfigFolder .. "/uitransparency.json")
-		if not json then
-			return
-		end
-		local data = HttpService:JSONDecode(json)
-		Solace.UITransparency = data.Transparency ~= nil and data.Transparency or 0.05
-	end)
-	if not ok then
-		print("Error loading UI transparency settings:", err)
+	local data = loadSettingsFile("uitransparency")
+	if data then
+		Solace.UITransparency = tonumber(data.Transparency) or 0.05
 	end
 end
 
 function Solace.SaveUIScaleSettings()
-	local ok, err = pcall(function()
-		local json = HttpService:JSONEncode({ Scale = Solace.UIScale })
-		safeEnsureFolder(Solace.ConfigFolder)
-		safeWriteFile(Solace.ConfigFolder .. "/uiscale.json", json)
-	end)
-	if not ok then
-		print("Error saving UI scale settings:", err)
-	end
-	return ok, err
+	return saveSettingsFile("uiscale", { Scale = Solace.UIScale })
 end
 
 function Solace.LoadUIScaleSettings()
-	local ok, err = pcall(function()
-		local json = safeReadFile(Solace.ConfigFolder .. "/uiscale.json")
-		if not json then
-			return
-		end
-		local data = HttpService:JSONDecode(json)
-		Solace.UIScale = data.Scale or 0.85
-	end)
-	if not ok then
-		print("Error loading UI scale settings:", err)
+	local data = loadSettingsFile("uiscale")
+	if data then
+		Solace.UIScale = tonumber(data.Scale) or 0.85
 	end
 end
 
+local SettingsFiles = {
+	autoload = true,
+	privacy = true,
+	resize = true,
+	uitransparency = true,
+	uiscale = true,
+}
+
 function Solace.SaveConfig(name)
 	if not name or name == "" then
-		print("Cannot save config: No name provided")
 		return false, "Config name cannot be empty"
 	end
 	if #name < 3 then
-		print("Cannot save config: Name too short (minimum 3 characters)")
 		return false, "Config name must be at least 3 characters"
 	end
 	if name:match("[^%w%s_-]") then
-		print("Cannot save config: Invalid characters in name")
 		return false,
 			"Config name contains invalid characters. Use only letters, numbers, spaces, underscores and hyphens"
 	end
@@ -1443,135 +1365,78 @@ function Solace.SaveConfig(name)
 		SaveTime = os.time(),
 	}
 
-	for _, elementData in ipairs(Solace.SaveableElements or {}) do
+	for _, elementData in ipairs(Solace.SaveableElements) do
 		local element = elementData.Element
-		local value = nil
-		if elementData.GetValue then
-			value = elementData.GetValue()
-		end
-
+		local value = elementData.GetValue()
 		if value ~= nil and not Solace.SaveExclusions[element.Name] then
-			local elementInfo = {
+			table.insert(configData.Elements, {
 				Type = element.Type,
 				Name = element.Name,
 				TabName = elementData.TabName,
 				ElementId = element.Id,
 				Value = value,
-			}
-
-			table.insert(configData.Elements, elementInfo)
+			})
 		end
 	end
 
-	local success, result = pcall(function()
-		local json = HttpService:JSONEncode(configData)
-		safeEnsureFolder(Solace.ConfigFolder)
-		safeWriteFile(Solace.ConfigFolder .. "/" .. name .. ".json", json)
-		return true
-	end)
-
-	if success and result then
-		Solace.RefreshConfigList()
-		return true
-	else
-		print("Failed to save config '" .. name .. "':", result or "Unknown error")
-		return false, result or "Error saving configuration"
+	if not saveSettingsFile(name, configData) then
+		return false, "Error saving configuration"
 	end
+	Solace.RefreshConfigList()
+	return true
 end
 
 function Solace.LoadConfig(name)
 	if not name or name == "" then
-		print("Cannot load config: No name provided")
 		return false, "Config name cannot be empty"
 	end
 
-	local json = safeReadFile(Solace.ConfigFolder .. "/" .. name .. ".json")
-	if not json then
-		print("Failed to load config '" .. name .. "': file not found or unreadable")
-		return false, "Configuration file not found"
+	local configData = loadSettingsFile(name)
+	if not configData or type(configData.Elements) ~= "table" then
+		return false, "Configuration file not found or invalid"
 	end
-
-	local ok, configData = pcall(HttpService.JSONDecode, HttpService, json)
-	if not ok or not configData or not configData.Elements then
-		print("Failed to parse config '" .. name .. "'")
-		return false, "Invalid configuration file format"
-	end
-	local schemaVersion = tonumber(configData.SchemaVersion) or 1
-	if schemaVersion > Solace.ConfigSchemaVersion then
-		print("Failed to load config '" .. name .. "': unsupported schema version " .. tostring(schemaVersion))
+	if (tonumber(configData.SchemaVersion) or 1) > Solace.ConfigSchemaVersion then
 		return false, "Configuration schema is newer than this UI"
 	end
 
-	local loadedCount = 0
 	for _, elementInfo in ipairs(configData.Elements) do
-		for _, elementData in ipairs(Solace.SaveableElements or {}) do
+		for _, elementData in ipairs(Solace.SaveableElements) do
 			local element = elementData.Element
-			local hasElementId = elementInfo.ElementId ~= nil and elementInfo.ElementId ~= ""
-			local matchesElement = hasElementId
-					and element.Id ~= nil
-					and tostring(element.Id) == tostring(elementInfo.ElementId)
-				or (
-					element.Type == elementInfo.Type
+			local matchesElement
+			if elementInfo.ElementId ~= nil and elementInfo.ElementId ~= "" and element.Id ~= nil then
+				matchesElement = tostring(element.Id) == tostring(elementInfo.ElementId)
+			else
+				matchesElement = element.Type == elementInfo.Type
 					and element.Name == elementInfo.Name
 					and elementData.TabName == elementInfo.TabName
-				)
-			if matchesElement then
-				if not elementData.IsAutoLoadInput then
-					if
-						element.Type == "Toggle"
-						or element.Type == "Slider"
-						or element.Type == "Dropdown"
-						or element.Type == "Input"
-						or element.Type == "Checkbox"
-						or element.Type == "Keybind"
-					then
-						pcall(elementData.SetValue, elementInfo.Value)
-						loadedCount = loadedCount + 1
-					end
-				end
+			end
+			if matchesElement and not elementData.IsAutoLoadInput then
+				pcall(elementData.SetValue, elementInfo.Value)
 			end
 		end
 	end
 
 	Solace.CurrentConfig = name
-	if loadedCount == 0 then
-		print("Config '" .. name .. "' loaded but no settings were applied")
-	end
 	return true
 end
 
 function Solace.DeleteConfig(name)
 	if not name or name == "" then
-		print("Cannot delete config: No name provided")
 		return false, "Config name cannot be empty"
 	end
-	local ok = safeDeleteFile(Solace.ConfigFolder .. "/" .. name .. ".json")
-	if ok then
-		Solace.RefreshConfigList()
-		return true
-	else
-		print("Failed to delete config '" .. name .. "'")
+	if not safeDeleteFile(Solace.ConfigFolder .. "/" .. name .. ".json") then
 		return false, "Error deleting configuration"
 	end
+	Solace.RefreshConfigList()
+	return true
 end
 
 function Solace.RefreshConfigList()
 	Solace.SavedConfigs = {}
-	local files = safeListFiles(Solace.ConfigFolder)
-	for _, file in ipairs(files) do
-		local fileName = string.match(file, "[^/\\]+$")
-		if fileName then
-			local configName = string.match(fileName, "(.+)%.json$")
-			if
-				configName
-				and configName ~= "autoload"
-				and configName ~= "privacy"
-				and configName ~= "resize"
-				and configName ~= "uitransparency"
-				and configName ~= "uiscale"
-			then
-				table.insert(Solace.SavedConfigs, configName)
-			end
+	for _, file in ipairs(safeListFiles(Solace.ConfigFolder)) do
+		local configName = string.match(file, "([^/\\]+)%.json$")
+		if configName and not SettingsFiles[configName] then
+			table.insert(Solace.SavedConfigs, configName)
 		end
 	end
 	return true, Solace.SavedConfigs
@@ -2349,17 +2214,10 @@ function Solace.Notify(config)
 		Name = "NotificationHolder_" .. notificationId,
 		Parent = parent,
 		ResetOnSpawn = false,
-		Enabled = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 	})
-
-	pcall(function()
-		NotificationHolder.IgnoreGuiInset = true
-	end)
-
-	pcall(function()
-		NotificationHolder.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-	end)
 
 	local titleText = config.Name or config.Title or "Notification"
 	local contentText = config.Description or config.Content or "Content"
@@ -2500,9 +2358,7 @@ function Solace.Destroy()
 		return
 	end
 	isDestroyed = true
-	local interfaceName = "IsRunning"
 	getgenv()[interfaceName] = nil
-	_G[interfaceName] = nil
 
 	Solace.SaveResizeSettings()
 	Solace.SaveUITransparencySettings()
@@ -2583,96 +2439,21 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Name = "SolaceUI",
 		Parent = nil,
 		ResetOnSpawn = false,
-		Enabled = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 	})
 	Solace.UI = SolaceUI
 
-	local checkcallerSupported = (checkcaller ~= nil)
-	local clonerefSupported = (cloneref ~= nil) or (clonereference ~= nil)
-	local protectguiSupported = (protectgui ~= nil) or (syn and syn.protect_gui ~= nil)
-	local sethiddenpropertySupported = (sethiddenproperty ~= nil)
-	local gethuiSupported = (gethui ~= nil)
-	local identifyexecutorSupported = (identifyexecutor ~= nil)
-	local getrawmetatableSupported = (getrawmetatable ~= nil)
-	local setreadonlySupported = (setreadonly ~= nil)
-	local newcclosureSupported = (newcclosure ~= nil)
-	local getnamecallmethodSupported = (getnamecallmethod ~= nil)
-	local antiTamperSupported = getrawmetatableSupported
-		and setreadonlySupported
-		and newcclosureSupported
-		and getnamecallmethodSupported
-		and checkcallerSupported
+	local antiTamperSupported = getrawmetatable ~= nil
+		and setreadonly ~= nil
+		and newcclosure ~= nil
+		and getnamecallmethod ~= nil
+		and checkcaller ~= nil
 
 	if isDebugUser() then
 		print("Executor: " .. ExecutorName)
-
-		if identifyexecutorSupported then
-			print("IdentifyExecutor is supported by this executor")
-		else
-			print("IdentifyExecutor is NOT supported by this executor")
-		end
-
-		if clonerefSupported then
-			print("Cloneref is supported by this executor (" .. (cloneref and "cloneref" or "clonereference") .. ")")
-		else
-			print("Cloneref is NOT supported by this executor")
-		end
-
-		if protectguiSupported then
-			print("ProtectGui is supported by this executor")
-		else
-			print("ProtectGui is NOT supported by this executor")
-		end
-
-		if sethiddenpropertySupported then
-			print("SetHiddenProperty is supported by this executor")
-		else
-			print("SetHiddenProperty is NOT supported by this executor")
-		end
-
-		if checkcallerSupported then
-			print("Checkcaller is supported by this executor")
-		else
-			print("Checkcaller is NOT supported by this executor - anti-tamper protection disabled")
-		end
-
-		if gethuiSupported then
-			print("GetHUI is supported by this executor")
-		else
-			print("GetHUI is NOT supported by this executor")
-		end
-
-		if getrawmetatableSupported then
-			print("GetRawMetatable is supported by this executor")
-		else
-			print("GetRawMetatable is NOT supported by this executor")
-		end
-
-		if setreadonlySupported then
-			print("SetReadOnly is supported by this executor")
-		else
-			print("SetReadOnly is NOT supported by this executor")
-		end
-
-		if newcclosureSupported then
-			print("NewCClosure is supported by this executor")
-		else
-			print("NewCClosure is NOT supported by this executor")
-		end
-
-		if getnamecallmethodSupported then
-			print("GetNamecallMethod is supported by this executor")
-		else
-			print("GetNamecallMethod is NOT supported by this executor")
-		end
-
-		if antiTamperSupported then
-			print("Anti-tamper protection is ENABLED")
-		else
-			print("Anti-tamper protection is DISABLED - missing one or more required functions")
-		end
+		print("Anti-tamper protection is " .. (antiTamperSupported and "ENABLED" or "DISABLED"))
 	end
 
 	if antiTamperSupported then
@@ -2693,10 +2474,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end)
 		setreadonly(mt, true)
 	end
-
-	pcall(function()
-		SolaceUI.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-	end)
 
 	task.defer(function()
 		ProtectGui(SolaceUI)
@@ -2821,10 +2598,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Solace.ValidateResizeSize(startSize.X.Offset + delta.X, startSize.Y.Offset + delta.Y)
 
 			Main.Size = UDim2.new(0, newWidth, 0, newHeight)
-
-			if Solace.BackgroundImage then
-				Solace.BackgroundImage.Size = UDim2.new(1, 0, 1, 0)
-			end
 
 			Solace.SavedResize.Width = newWidth
 			Solace.SavedResize.Height = newHeight
@@ -3771,7 +3544,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					local buttonFound = false
 					local elementsToHide = 0
 
-					for i, elementData in ipairs(currentTab.Elements) do
+					for _, elementData in ipairs(currentTab.Elements) do
 						if elementData.Instance == BtnFrame then
 							buttonFound = true
 						elseif buttonFound and elementsToHide < CollapseCount then
@@ -3791,7 +3564,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						end
 					end
 
-					for i, element in ipairs(targetElements) do
+					for _, element in ipairs(targetElements) do
 						if element and element.Parent and element.Name ~= "DropFrame" then
 							element.Visible = CollapseDefault
 						end
@@ -4610,7 +4383,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end
 
 			local function UpdateSelectedText()
-				local newText = ""
+				local newText
 				if IsMulti then
 					newText = FormatDisplayText(SelectedValues)
 				else
@@ -6123,9 +5896,12 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Name = "Configuration",
 			})
 
+			local function hasConfig(name)
+				return name ~= nil and name ~= "" and table.find(Solace.SavedConfigs, name) ~= nil
+			end
+
 			local configNameInput = TabElements.Input({
 				Name = "Config Name",
-				Description = "",
 				Placeholder = "Enter Name",
 				Default = Solace.CurrentConfig,
 				Callback = function(text)
@@ -6138,7 +5914,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local autoLoadButton
 			local configListDropdown = TabElements.Dropdown({
 				Name = "Saved Configs",
-				Description = "",
 				Options = Solace.SavedConfigs,
 				Default = Solace.SavedConfigs[1] or "",
 				Callback = function(selected)
@@ -6147,205 +5922,99 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end,
 			})
 
+			local function saveCurrentConfig()
+				local success, result = Solace.SaveConfig(Solace.CurrentConfig)
+				if success then
+					configListDropdown.SetOptions(Solace.SavedConfigs)
+					configListDropdown.SetValue(Solace.CurrentConfig)
+				else
+					print("Could not save config: " .. tostring(result))
+				end
+			end
+
 			TabElements.Button({
 				Name = "Save New Config",
-				Description = "",
 				Callback = function()
-					if not Solace.CurrentConfig or Solace.CurrentConfig == "" then
-						print("Cannot create config: No config name provided")
+					if hasConfig(Solace.CurrentConfig) then
+						print("Config '" .. Solace.CurrentConfig .. "' already exists. Use 'Overwrite Config' instead")
 						return
 					end
-
-					for _, configName in ipairs(Solace.SavedConfigs or {}) do
-						if configName == Solace.CurrentConfig then
-							print(
-								"Cannot create config: A config with name '"
-									.. Solace.CurrentConfig
-									.. "' already exists. Use 'Overwrite Config' instead"
-							)
-							return
-						end
-					end
-
-					local success, result = Solace.SaveConfig(Solace.CurrentConfig)
-					if success then
-						configListDropdown.SetOptions(Solace.SavedConfigs)
-						configListDropdown.SetValue(Solace.CurrentConfig)
-					else
-						print("Failed to create config:", result)
-					end
+					saveCurrentConfig()
 				end,
 			})
 
 			TabElements.Button({
 				Name = "Load Config",
-				Description = "",
 				Callback = function()
-					if not Solace.CurrentConfig or Solace.CurrentConfig == "" then
-						print("Cannot load config: No config selected")
-						return
-					end
-
 					local success, result = Solace.LoadConfig(Solace.CurrentConfig)
 					if not success then
-						print("Failed to load config '" .. Solace.CurrentConfig .. "':", result)
+						print("Could not load config: " .. tostring(result))
 					end
 				end,
 			})
 
 			TabElements.Button({
 				Name = "Overwrite Config",
-				Description = "",
 				Callback = function()
-					if not Solace.CurrentConfig or Solace.CurrentConfig == "" then
-						print("Cannot overwrite: No config selected. Please select a config from the list")
+					if not hasConfig(Solace.CurrentConfig) then
+						print("Select an existing config to overwrite")
 						return
 					end
-
-					local configExists = false
-					for _, configName in ipairs(Solace.SavedConfigs or {}) do
-						if configName == Solace.CurrentConfig then
-							configExists = true
-							break
-						end
-					end
-
-					if not configExists then
-						print(
-							"Cannot overwrite: Config '"
-								.. Solace.CurrentConfig
-								.. "' does not exist. Use 'Create Config' instead"
-						)
-						return
-					end
-
-					local success, result = Solace.SaveConfig(Solace.CurrentConfig)
-					if success then
-						configListDropdown.SetOptions(Solace.SavedConfigs)
-						configListDropdown.SetValue(Solace.CurrentConfig)
-					else
-						print("Failed to overwrite config:", result)
-					end
+					saveCurrentConfig()
 				end,
 			})
 
 			TabElements.Button({
 				Name = "Delete Config",
-				Description = "",
 				Callback = function()
-					if not Solace.CurrentConfig or Solace.CurrentConfig == "" then
-						print("Cannot delete: No config selected. Please select a config from the list")
-						return
-					end
-
-					local configExists = false
-					for _, configName in ipairs(Solace.SavedConfigs or {}) do
-						if configName == Solace.CurrentConfig then
-							configExists = true
-							break
-						end
-					end
-
-					if not configExists then
-						print("Cannot delete: Config '" .. Solace.CurrentConfig .. "' does not exist")
-						return
-					end
-
 					local deletedConfigName = Solace.CurrentConfig
-					local success, result = Solace.DeleteConfig(Solace.CurrentConfig)
-
-					if success then
-						if Solace.AutoLoadConfig == deletedConfigName then
-							Solace.AutoLoadConfig = ""
-							Solace.AutoLoadEnabled = false
-							Solace.SaveAutoLoadSettings()
-							if autoLoadButton then
-								autoLoadButton.SetName("Startup Config: None")
-							end
-						end
-
-						configListDropdown.SetOptions(Solace.SavedConfigs)
-
-						if #Solace.SavedConfigs > 0 then
-							configNameInput.SetValue(Solace.SavedConfigs[1])
-							Solace.CurrentConfig = Solace.SavedConfigs[1]
-						else
-							configNameInput.SetValue("")
-							Solace.CurrentConfig = ""
-						end
-					else
-						print("Failed to delete config:", result)
-					end
-				end,
-			})
-
-			local function getAutoLoadDisplayName()
-				if Solace.AutoLoadConfig and Solace.AutoLoadConfig ~= "" then
-					local configExists = false
-					for _, configName in ipairs(Solace.SavedConfigs or {}) do
-						if configName == Solace.AutoLoadConfig then
-							configExists = true
-							break
-						end
+					if not hasConfig(deletedConfigName) then
+						print("Select an existing config to delete")
+						return
 					end
 
-					if configExists then
-						return "Startup Config: " .. Solace.AutoLoadConfig
-					else
+					local success, result = Solace.DeleteConfig(deletedConfigName)
+					if not success then
+						print("Could not delete config: " .. tostring(result))
+						return
+					end
+
+					if Solace.AutoLoadConfig == deletedConfigName then
 						Solace.AutoLoadConfig = ""
 						Solace.AutoLoadEnabled = false
 						Solace.SaveAutoLoadSettings()
-						return "Startup Config: None"
+						autoLoadButton.SetName("Startup Config: None")
 					end
-				else
-					return "Startup Config: None"
-				end
+
+					configListDropdown.SetOptions(Solace.SavedConfigs)
+					local nextConfig = Solace.SavedConfigs[1] or ""
+					configNameInput.SetValue(nextConfig)
+					Solace.CurrentConfig = nextConfig
+				end,
+			})
+
+			if Solace.AutoLoadConfig ~= "" and not hasConfig(Solace.AutoLoadConfig) then
+				Solace.AutoLoadConfig = ""
+				Solace.AutoLoadEnabled = false
+				Solace.SaveAutoLoadSettings()
 			end
 
 			autoLoadButton = TabElements.Button({
-				Name = getAutoLoadDisplayName(),
-				Description = "",
+				Name = "Startup Config: " .. (Solace.AutoLoadConfig ~= "" and Solace.AutoLoadConfig or "None"),
 				Callback = function()
-					if not Solace.CurrentConfig or Solace.CurrentConfig == "" then
-						print("Cannot set auto load: No config selected")
+					if not hasConfig(Solace.CurrentConfig) then
+						print("Select an existing config to load on startup")
 						return
 					end
-
-					local configExists = false
-					for _, configName in ipairs(Solace.SavedConfigs or {}) do
-						if configName == Solace.CurrentConfig then
-							configExists = true
-							break
-						end
-					end
-
-					if not configExists then
-						print("Cannot set auto load: Config '" .. Solace.CurrentConfig .. "' does not exist")
-						return
-					end
-
 					Solace.AutoLoadConfig = Solace.CurrentConfig
 					Solace.AutoLoadEnabled = true
-					local saveSuccess, saveResult = Solace.SaveAutoLoadSettings()
-
-					if autoLoadButton then
-						autoLoadButton.SetName("Startup Config: " .. Solace.CurrentConfig)
-					end
-
-					if not saveSuccess then
-						print(
-							"Auto load set to '"
-								.. Solace.CurrentConfig
-								.. "' but could not save: "
-								.. tostring(saveResult)
-						)
-					end
+					Solace.SaveAutoLoadSettings()
+					autoLoadButton.SetName("Startup Config: " .. Solace.CurrentConfig)
 				end,
 			})
 
 			TabElements.Toggle({
 				Name = "Hide Identity",
-				Description = "",
 				Default = Solace.PrivacyEnabled,
 				Callback = function(state)
 					Solace.PrivacyEnabled = state
@@ -6360,7 +6029,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			TabElements.Slider({
 				Name = "UI Scale",
-				Description = "",
 				Min = 75,
 				Max = 125,
 				Default = Solace.UIScale * 100,
@@ -6380,7 +6048,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			TabElements.Button({
 				Name = "Unload UI",
-				Description = "",
 				Callback = function()
 					SolaceLib.Destroy()
 				end,
@@ -6440,12 +6107,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			until #Solace.SaveableElements > 0 or elapsed >= 10
 			if #Solace.SaveableElements > 0 then
 				task.wait(0.2)
-				local success, result = Solace.LoadConfig(Solace.AutoLoadConfig)
-				if not success then
-					print("Failed to auto-load config:", result)
-				end
-			else
-				print("Timed out waiting for elements to register before auto-load")
+				Solace.LoadConfig(Solace.AutoLoadConfig)
 			end
 		end)
 	end
