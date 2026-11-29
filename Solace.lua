@@ -2110,8 +2110,8 @@ function Solace.ValidateKeySystem(keyConfig)
 	Solace.Instance("ImageLabel", {
 		Parent = inputFrame,
 		BackgroundTransparency = 1,
-		Size = UDim2.new(0, 16, 0, 16),
-		Position = UDim2.new(0, 6, 0.5, -8),
+		Size = UDim2.new(0, 20, 0, 20),
+		Position = UDim2.new(0, 8, 0.5, -10),
 		Image = LucideIcons["key"],
 		ImageColor3 = Color3.fromRGB(255, 255, 255),
 		ZIndex = 5,
@@ -2119,8 +2119,8 @@ function Solace.ValidateKeySystem(keyConfig)
 	local input = Solace.Instance("TextBox", {
 		Parent = inputFrame,
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -38, 1, -6),
-		Position = UDim2.new(0, 30, 0, 3),
+		Size = UDim2.new(1, -42, 1, -6),
+		Position = UDim2.new(0, 34, 0, 3),
 		FontFace = Solace.CustomFont,
 		Text = "",
 		PlaceholderText = "Enter your key",
