@@ -32,11 +32,13 @@ local UI = Solace.Create({
 			{
 				Type = "Platoboost",
 				Name = "Platoboost",
+				Icon = "rbxassetid://",
 				ServiceId = 0000,
 				Secret = "",
 			},
 			{
 				Name = "Custom",
+				Icon = "key",
 				URL = "https://your-key-link.com",
 				Verify = function(key)
 					local keys = { "1234", "5678" }

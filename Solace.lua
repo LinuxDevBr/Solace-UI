@@ -1816,6 +1816,7 @@ local function resolveKeyProviders(keyConfig)
 			end
 			if resolved then
 				resolved.URL = provider.URL
+				resolved.Icon = provider.Icon
 				table.insert(providers, resolved)
 			end
 		end
@@ -2061,38 +2062,82 @@ function Solace.ValidateKeySystem(keyConfig)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 		local providerButtons = {}
+		local providerLabels = {}
 		local providerCount = #providers
 		local gap = 8 * (providerCount - 1) / providerCount
 		local function refreshProviderButtons(animate)
+			local tweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad)
 			for index, button in ipairs(providerButtons) do
 				local selected = index == selectedProvider
-				local goal = {
+				local buttonGoal = {
 					BackgroundColor3 = selected and Solace.AccentColor or Solace.FrameColor,
 					BackgroundTransparency = selected and 0.14 or 0.45,
+				}
+				local labelGoal = {
 					TextColor3 = selected and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(185, 185, 185),
 				}
 				if animate then
-					TweenService:Create(button, TweenInfo.new(0.18, Enum.EasingStyle.Quad), goal):Play()
+					TweenService:Create(button, tweenInfo, buttonGoal):Play()
+					TweenService:Create(providerLabels[index], tweenInfo, labelGoal):Play()
 				else
-					for property, value in pairs(goal) do
+					for property, value in pairs(buttonGoal) do
 						button[property] = value
 					end
+					providerLabels[index].TextColor3 = labelGoal.TextColor3
 				end
 			end
 		end
 		for index, provider in ipairs(providers) do
+			local icon = type(provider.Icon) == "string"
+				and string.find(provider.Icon, "%w$")
+				and resolveIcon(provider.Icon)
 			local button = Solace.Instance("TextButton", {
 				Parent = providerBar,
 				Size = UDim2.new(1 / providerCount, -gap, 1, 0),
 				BorderSizePixel = 0,
 				FontFace = Solace.CustomFont,
-				Text = tostring(provider.Name),
+				Text = icon and "" or tostring(provider.Name),
 				TextSize = 13,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				AutoButtonColor = false,
 				LayoutOrder = index,
 			})
 			Solace.Instance("UICorner", { Parent = button, CornerRadius = UDim.new(0, 7) })
+			providerLabels[index] = button
+			if icon then
+				local content = Solace.Instance("Frame", {
+					Parent = button,
+					Size = UDim2.new(1, -12, 1, 0),
+					Position = UDim2.new(0, 6, 0, 0),
+					BackgroundTransparency = 1,
+				})
+				Solace.Instance("UIListLayout", {
+					Parent = content,
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				})
+				Solace.Instance("ImageLabel", {
+					Parent = content,
+					Size = UDim2.new(0, 16, 0, 16),
+					BackgroundTransparency = 1,
+					Image = icon,
+					ScaleType = Enum.ScaleType.Fit,
+					LayoutOrder = 1,
+				})
+				providerLabels[index] = Solace.Instance("TextLabel", {
+					Parent = content,
+					Size = UDim2.new(0, 0, 1, 0),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundTransparency = 1,
+					FontFace = Solace.CustomFont,
+					Text = tostring(provider.Name),
+					TextSize = 13,
+					LayoutOrder = 2,
+				})
+			end
 			providerButtons[index] = button
 			addConnection(button.MouseButton1Click:Connect(function()
 				if validating or selectedProvider == index then
