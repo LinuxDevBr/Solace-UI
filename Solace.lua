@@ -2212,8 +2212,8 @@ function Solace.ValidateKeySystem(keyConfig)
 		Solace.Instance("UICorner", { Parent = selector, CornerRadius = UDim.new(0, 8) })
 		local selectorIcon = Solace.Instance("ImageLabel", {
 			Parent = selector,
-			Size = UDim2.new(0, 16, 0, 16),
-			Position = UDim2.new(0, 8, 0.5, -8),
+			Size = UDim2.new(0, 20, 0, 20),
+			Position = UDim2.new(0, 8, 0.5, -10),
 			BackgroundTransparency = 1,
 			ScaleType = Enum.ScaleType.Fit,
 			ZIndex = 4,
@@ -2302,7 +2302,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			local icon = providerIcon(provider)
 			selectorIcon.Image = icon or ""
 			selectorIcon.Visible = icon ~= nil
-			selectorText.Position = UDim2.new(0, icon and 30 or 10, 0, 0)
+			selectorText.Position = UDim2.new(0, icon and 34 or 10, 0, 0)
 			selectorText.Text = tostring(provider.Name)
 			for index, row in ipairs(rows) do
 				local selected = index == selectedProvider
@@ -2338,8 +2338,8 @@ function Solace.ValidateKeySystem(keyConfig)
 			if icon then
 				Solace.Instance("ImageLabel", {
 					Parent = row,
-					Size = UDim2.new(0, 16, 0, 16),
-					Position = UDim2.new(0, 10, 0.5, -8),
+					Size = UDim2.new(0, 20, 0, 20),
+					Position = UDim2.new(0, 10, 0.5, -10),
 					BackgroundTransparency = 1,
 					Image = icon,
 					ScaleType = Enum.ScaleType.Fit,
@@ -2348,8 +2348,8 @@ function Solace.ValidateKeySystem(keyConfig)
 			end
 			local label = Solace.Instance("TextLabel", {
 				Parent = row,
-				Size = UDim2.new(1, icon and -40 or -18, 1, 0),
-				Position = UDim2.new(0, icon and 32 or 10, 0, 0),
+				Size = UDim2.new(1, icon and -44 or -18, 1, 0),
+				Position = UDim2.new(0, icon and 36 or 10, 0, 0),
 				BackgroundTransparency = 1,
 				FontFace = Solace.CustomFont,
 				Text = tostring(provider.Name),
