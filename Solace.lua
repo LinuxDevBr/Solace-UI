@@ -1955,14 +1955,14 @@ local function resolveKeyProviders(keyConfig)
 	return providers
 end
 
-local function playOpenAnimation(frame, scaleObject, targetScale, onComplete)
+local function playOpenAnimation(frame, scaleObject, targetScale)
 	local gui = frame.Parent
-	local margin = math.max(targetScale, 1) * 1.15
+	local margin = math.max(targetScale, 1) * 1.1
 	local group = Solace.Instance("CanvasGroup", {
 		Parent = gui,
 		AnchorPoint = frame.AnchorPoint,
 		Position = frame.Position,
-		Size = UDim2.new(0, frame.Size.X.Offset * margin + 40, 0, frame.Size.Y.Offset * margin + 40),
+		Size = UDim2.new(0, frame.Size.X.Offset * margin + 20, 0, frame.Size.Y.Offset * margin + 20),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
@@ -1970,38 +1970,28 @@ local function playOpenAnimation(frame, scaleObject, targetScale, onComplete)
 	})
 	local finalPosition = frame.Position
 	frame.Parent = group
-	frame.Position = UDim2.new(0.5, 0, 0.5, 18)
-	scaleObject.Scale = targetScale * 0.92
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	scaleObject.Scale = targetScale * 0.95
 
 	local fadeTween = TweenService:Create(
 		group,
-		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ GroupTransparency = 0 }
 	)
 	local scaleTween = TweenService:Create(
 		scaleObject,
-		TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+		TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 		{ Scale = targetScale }
-	)
-	local moveTween = TweenService:Create(
-		frame,
-		TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
-		{ Position = UDim2.new(0.5, 0, 0.5, 0) }
 	)
 	addTween(fadeTween)
 	addTween(scaleTween)
-	addTween(moveTween)
 	fadeTween:Play()
 	scaleTween:Play()
-	moveTween:Play()
-	moveTween.Completed:Once(function()
+	scaleTween.Completed:Once(function()
 		if group.Parent then
 			frame.Parent = gui
 			frame.Position = finalPosition
 			group:Destroy()
-		end
-		if onComplete then
-			onComplete()
 		end
 	end)
 end
@@ -2830,57 +2820,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local dragStartMain = nil
 	local startPosMain = nil
 
-	local introActive = true
-
 	task.defer(function()
 		ProtectGui(SolaceUI)
 		SolaceUI.Parent = parent
-
-		playOpenAnimation(Main, MainUIScale, Solace.UIScale, function()
-			introActive = false
-		end)
-
-		local introLine = Solace.Instance("Frame", {
-			Parent = Main,
-			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-			BorderSizePixel = 0,
-			Size = UDim2.new(0, 0, 0, 1),
-			Position = UDim2.new(0.5, 0, 0, 30),
-			AnchorPoint = Vector2.new(0.5, 0),
-			ZIndex = 3,
-		})
-		Solace.Instance("UIGradient", {
-			Parent = introLine,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
-				ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-				ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
-			}),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.5, 0),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		})
-		local lineTween = TweenService:Create(
-			introLine,
-			TweenInfo.new(0.9, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0.2),
-			{ Size = UDim2.new(1, 0, 0, 1) }
-		)
-		addTween(lineTween)
-		lineTween:Play()
-		lineTween.Completed:Once(function()
-			local fadeTween = TweenService:Create(
-				introLine,
-				TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ BackgroundTransparency = 1 }
-			)
-			addTween(fadeTween)
-			fadeTween:Play()
-			fadeTween.Completed:Once(function()
-				introLine:Destroy()
-			end)
-		end)
+		playOpenAnimation(Main, MainUIScale, Solace.UIScale)
 
 		if isDebugUser() then
 			local loadTime = tick() - Solace.Debug.StartTime
@@ -3484,29 +3427,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 2,
 		})
-
-		if introActive then
-			local slideInfo = TweenInfo.new(
-				0.6,
-				Enum.EasingStyle.Exponential,
-				Enum.EasingDirection.Out,
-				0,
-				false,
-				0.15 + tabIndex * 0.05
-			)
-			local textPosition = TabText.Position
-			TabText.Position = textPosition - UDim2.new(0, 14, 0, 0)
-			local textTween = TweenService:Create(TabText, slideInfo, { Position = textPosition })
-			addTween(textTween)
-			textTween:Play()
-			if TabIcon then
-				local iconPosition = TabIcon.Position
-				TabIcon.Position = iconPosition - UDim2.new(0, 14, 0, 0)
-				local iconTween = TweenService:Create(TabIcon, slideInfo, { Position = iconPosition })
-				addTween(iconTween)
-				iconTween:Play()
-			end
-		end
 
 		local TabContent = Solace.Instance("Frame", {
 			Parent = Content,
