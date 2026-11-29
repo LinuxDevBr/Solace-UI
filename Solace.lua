@@ -2228,59 +2228,74 @@ function Solace.ValidateKeySystem(keyConfig)
 			ZIndex = 4,
 		})
 
-		local rowHeight = 28
-		local visibleRows = math.min(#providers, 4)
-		local listHeight = visibleRows * rowHeight + (visibleRows - 1) * 2 + 10
-		local panelHeight = panel.Size.Y.Offset
-		local list = Solace.Instance("ScrollingFrame", {
+		local drawerWidth = 180
+		local rowHeight = 34
+		local drawer = Solace.Instance("Frame", {
 			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 0),
-			BackgroundColor3 = Solace.FrameColor,
-			BackgroundTransparency = 0.55,
+			Position = UDim2.new(1, 8, 0, 0),
+			Size = UDim2.new(0, 0, 1, 0),
+			BackgroundColor3 = Solace.MainFrameColor,
+			BackgroundTransparency = panel.BackgroundTransparency,
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			Visible = false,
+			Active = true,
+			ZIndex = 3,
+		})
+		Solace.Instance("UICorner", { Parent = drawer, CornerRadius = UDim.new(0, 10) })
+		local list = Solace.Instance("ScrollingFrame", {
+			Parent = drawer,
+			Size = UDim2.new(0, drawerWidth, 1, 0),
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollBarThickness = 0,
-			ClipsDescendants = true,
-			Visible = false,
-			LayoutOrder = 4,
 			ZIndex = 3,
 		})
-		Solace.Instance("UICorner", { Parent = list, CornerRadius = UDim.new(0, 9) })
 		Solace.Instance("UIPadding", {
 			Parent = list,
-			PaddingTop = UDim.new(0, 5),
-			PaddingBottom = UDim.new(0, 5),
-			PaddingLeft = UDim.new(0, 5),
-			PaddingRight = UDim.new(0, 5),
+			PaddingTop = UDim.new(0, 12),
+			PaddingBottom = UDim.new(0, 12),
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 10),
 		})
 		Solace.Instance("UIListLayout", {
 			Parent = list,
-			Padding = UDim.new(0, 2),
+			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
+		})
+		Solace.Instance("TextLabel", {
+			Parent = list,
+			Size = UDim2.new(1, 0, 0, 20),
+			BackgroundTransparency = 1,
+			FontFace = Solace.CustomFontBold,
+			Text = "Providers",
+			TextColor3 = Color3.fromRGB(255, 255, 255),
+			TextSize = 15,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = 0,
+			ZIndex = 4,
 		})
 
 		local rows = {}
 		local isListOpen = false
-		local tweenInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local tweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 		local function setListOpen(open)
 			isListOpen = open
-			TweenService:Create(selectorArrow, tweenInfo, { Rotation = open and 90 or 0 }):Play()
+			TweenService:Create(selectorArrow, tweenInfo, { Rotation = open and 180 or 0 }):Play()
 			if open then
-				list.Visible = true
+				drawer.Visible = true
 			end
-			TweenService:Create(panel, tweenInfo, {
-				Size = UDim2.new(0, panel.Size.X.Offset, 0, open and panelHeight + listHeight + 8 or panelHeight),
-			}):Play()
-			local sizeTween = TweenService:Create(list, tweenInfo, {
-				Size = UDim2.new(1, 0, 0, open and listHeight or 0),
+			local drawerTween = TweenService:Create(drawer, tweenInfo, {
+				Size = UDim2.new(0, open and drawerWidth or 0, 1, 0),
 			})
-			sizeTween:Play()
+			drawerTween:Play()
 			if not open then
-				sizeTween.Completed:Once(function()
+				drawerTween.Completed:Once(function()
 					if not isListOpen then
-						list.Visible = false
+						drawer.Visible = false
 					end
 				end)
 			end
@@ -2295,9 +2310,12 @@ function Solace.ValidateKeySystem(keyConfig)
 			selectorText.Text = tostring(provider.Name)
 			for index, row in ipairs(rows) do
 				local selected = index == selectedProvider
-				TweenService:Create(row.Bar, tweenInfo, { Size = UDim2.new(0, selected and 4 or 0, 0, 20) }):Play()
+				TweenService:Create(row.Button, tweenInfo, {
+					BackgroundColor3 = selected and Solace.AccentColor or Solace.FrameColor,
+					BackgroundTransparency = selected and 0.14 or 0.45,
+				}):Play()
 				TweenService:Create(row.Label, tweenInfo, {
-					TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
+					TextColor3 = selected and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(185, 185, 185),
 				}):Play()
 			end
 		end
@@ -2307,28 +2325,20 @@ function Solace.ValidateKeySystem(keyConfig)
 			local row = Solace.Instance("TextButton", {
 				Parent = list,
 				Size = UDim2.new(1, 0, 0, rowHeight),
-				BackgroundTransparency = 1,
+				BackgroundColor3 = Solace.FrameColor,
+				BackgroundTransparency = 0.45,
 				BorderSizePixel = 0,
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = index,
 				ZIndex = 4,
 			})
-			Solace.Instance("UICorner", { Parent = row, CornerRadius = UDim.new(0, 9) })
-			local bar = Solace.Instance("Frame", {
-				Parent = row,
-				Size = UDim2.new(0, 0, 0, 20),
-				Position = UDim2.new(0, 0, 0.5, -10),
-				BackgroundColor3 = Solace.AccentColor,
-				BorderSizePixel = 0,
-				ZIndex = 5,
-			})
-			Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 9) })
+			Solace.Instance("UICorner", { Parent = row, CornerRadius = UDim.new(0, 8) })
 			if icon then
 				Solace.Instance("ImageLabel", {
 					Parent = row,
 					Size = UDim2.new(0, 20, 0, 20),
-					Position = UDim2.new(0, 10, 0.5, -10),
+					Position = UDim2.new(0, 8, 0.5, -10),
 					BackgroundTransparency = 1,
 					Image = icon,
 					ScaleType = Enum.ScaleType.Fit,
@@ -2337,18 +2347,18 @@ function Solace.ValidateKeySystem(keyConfig)
 			end
 			local label = Solace.Instance("TextLabel", {
 				Parent = row,
-				Size = UDim2.new(1, icon and -44 or -18, 1, 0),
-				Position = UDim2.new(0, icon and 36 or 10, 0, 0),
+				Size = UDim2.new(1, icon and -42 or -18, 1, 0),
+				Position = UDim2.new(0, icon and 34 or 10, 0, 0),
 				BackgroundTransparency = 1,
 				FontFace = Solace.CustomFont,
 				Text = tostring(provider.Name),
-				TextColor3 = Color3.fromRGB(140, 140, 140),
-				TextSize = 14,
+				TextColor3 = Color3.fromRGB(185, 185, 185),
+				TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 5,
 			})
-			rows[index] = { Bar = bar, Label = label }
+			rows[index] = { Button = row, Label = label }
 			addConnection(row.MouseButton1Click:Connect(function()
 				if validating then
 					return
