@@ -30,6 +30,8 @@ local isfolder = isfolder or getgenv().isfolder
 local makefolder = makefolder or getgenv().makefolder
 local delfile = delfile or getgenv().delfile
 local listfiles = listfiles or getgenv().listfiles
+local isfile = isfile or getgenv().isfile
+local getcustomasset = getcustomasset or getsynasset or getgenv().getcustomasset
 
 local function safeEnsureFolder(folder)
 	if not isfolder then
@@ -1087,9 +1089,42 @@ local function isDebugUser()
 	return false
 end
 
-local function resolveIcon(iconInput)
-	if not iconInput or iconInput == "" then
+local remoteImages = {}
+
+local function resolveRemoteImage(url)
+	if remoteImages[url] then
+		return remoteImages[url]
+	end
+	if not getcustomasset or not writefile then
 		return nil
+	end
+	local folder = Solace.ConfigFolder .. "/Icons"
+	safeEnsureFolder(Solace.ConfigFolder)
+	safeEnsureFolder(folder)
+	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), 1, 80)
+	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
+	local path = folder .. "/" .. fileName .. extension
+	local exists = isfile and select(2, pcall(isfile, path)) == true
+	if not exists then
+		local ok, data = pcall(game.HttpGet, game, url)
+		if not ok or type(data) ~= "string" or data == "" or not safeWriteFile(path, data) then
+			return nil
+		end
+	end
+	local ok, asset = pcall(getcustomasset, path)
+	if ok and type(asset) == "string" and asset ~= "" then
+		remoteImages[url] = asset
+		return asset
+	end
+	return nil
+end
+
+local function resolveIcon(iconInput)
+	if type(iconInput) ~= "string" or iconInput == "" then
+		return nil
+	end
+	if string.find(iconInput, "^https?://") then
+		return resolveRemoteImage(iconInput)
 	end
 	if string.find(iconInput, "rbxassetid://", 1, true) then
 		return iconInput
@@ -3533,15 +3568,17 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local IconImage = nil
 			if Icon ~= "" then
 				local iconAsset = resolveIcon(Icon)
-				IconImage = Solace.Instance("ImageLabel", {
-					Parent = BtnFrame,
-					BackgroundTransparency = 1,
-					Size = UDim2.new(0, 16, 0, 16),
-					Position = UDim2.new(1, -26, 0.5, -8),
-					Image = iconAsset,
-					ImageColor3 = Color3.fromRGB(180, 180, 180),
-					ZIndex = 2,
-				})
+				if iconAsset then
+					IconImage = Solace.Instance("ImageLabel", {
+						Parent = BtnFrame,
+						BackgroundTransparency = 1,
+						Size = UDim2.new(0, 16, 0, 16),
+						Position = UDim2.new(1, -26, 0.5, -8),
+						Image = iconAsset,
+						ImageColor3 = Color3.fromRGB(180, 180, 180),
+						ZIndex = 2,
+					})
+				end
 			end
 
 			local CollapseArrow = nil

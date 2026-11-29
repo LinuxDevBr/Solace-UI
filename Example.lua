@@ -32,7 +32,7 @@ local UI = Solace.Create({
 			{
 				Type = "Platoboost",
 				Name = "Platoboost",
-				Icon = "rbxassetid://",
+				Icon = "https://",
 				ServiceId = 0000,
 				Secret = "",
 			},
