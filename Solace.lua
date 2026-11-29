@@ -1150,13 +1150,13 @@ Solace.CurrentActiveSlider = nil
 Solace.ActiveNotifications = {}
 Solace.NotificationCounter = 0
 
-Solace.FrameTransparency = 0.62
-Solace.FrameColor = Color3.fromRGB(52, 52, 52)
-Solace.TabSelectedColor = Color3.fromRGB(52, 52, 52)
-Solace.TabSelectedTransparency = 0.62
-Solace.MainFrameColor = Color3.fromRGB(32, 32, 32)
+Solace.FrameTransparency = 0.66
+Solace.FrameColor = Color3.fromRGB(42, 42, 42)
+Solace.TabSelectedColor = Color3.fromRGB(42, 42, 42)
+Solace.TabSelectedTransparency = 0.66
+Solace.MainFrameColor = Color3.fromRGB(24, 24, 24)
 Solace.AccentColor = Color3.fromRGB(0, 120, 212)
-Solace.UITransparency = 0.05
+Solace.UITransparency = 0.1
 Solace.UIScale = 0.85
 
 local function accentShade(color)
@@ -1353,17 +1353,6 @@ function Solace.LoadPrivacySettings()
 	local data = loadSettingsFile("privacy")
 	if data then
 		Solace.PrivacyEnabled = data.Enabled == true
-	end
-end
-
-function Solace.SaveUITransparencySettings()
-	return saveSettingsFile("uitransparency", { Transparency = Solace.UITransparency })
-end
-
-function Solace.LoadUITransparencySettings()
-	local data = loadSettingsFile("uitransparency")
-	if data then
-		Solace.UITransparency = tonumber(data.Transparency) or 0.05
 	end
 end
 
@@ -2650,7 +2639,6 @@ function Solace.Destroy()
 	getgenv()[interfaceName] = nil
 
 	Solace.SaveResizeSettings()
-	Solace.SaveUITransparencySettings()
 	Solace.SaveUIScaleSettings()
 	for _, c in ipairs(activeConnections) do
 		if c and c.Connected then
@@ -2712,7 +2700,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	Solace.LoadAutoLoadSettings()
 	Solace.LoadPrivacySettings()
 	Solace.LoadResizeSettings()
-	Solace.LoadUITransparencySettings()
 	Solace.LoadUIScaleSettings()
 
 	local keyAuthorized = Solace.ValidateKeySystem(config.KeySystem)
