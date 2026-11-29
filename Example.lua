@@ -153,6 +153,14 @@ OneTab.Keybind({
 	Callback = function(key) end,
 })
 
+OneTab.ColorPicker({
+	Name = "Color Picker",
+	Description = "",
+	Default = Color3.fromRGB(0, 120, 212),
+	Transparency = 0,
+	Callback = function(color, transparency) end,
+})
+
 OneTab.Label({
 	Name = "Label",
 })

@@ -16,6 +16,7 @@ local Players = safeClone(game:GetService("Players"))
 local RunService = safeClone(game:GetService("RunService"))
 local TweenService = safeClone(game:GetService("TweenService"))
 local UserInputService = safeClone(game:GetService("UserInputService"))
+local GuiService = safeClone(game:GetService("GuiService"))
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -1954,6 +1955,31 @@ local function resolveKeyProviders(keyConfig)
 		end
 	end
 	return providers
+end
+
+local SATVIB_IMAGE = "rbxassetid://4155801252"
+local CHECKER_IMAGE = "rbxassetid://14204231522"
+
+local function parseColor(value)
+	if typeof(value) == "Color3" then
+		return value
+	end
+	if type(value) == "string" then
+		local ok, color = pcall(Color3.fromHex, (string.gsub(value, "#", "")))
+		if ok and typeof(color) == "Color3" then
+			return color
+		end
+		return nil
+	end
+	if type(value) == "table" then
+		if value.Color ~= nil then
+			return parseColor(value.Color)
+		end
+		if tonumber(value.R) and tonumber(value.G) and tonumber(value.B) then
+			return Color3.fromRGB(tonumber(value.R), tonumber(value.G), tonumber(value.B))
+		end
+	end
+	return nil
 end
 
 local function createSpringMotor(initialValue, onStep)
@@ -5970,6 +5996,602 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				GetKey = GetValue,
 			})
 		end
+
+		function TabElements.ColorPicker(config)
+			config = normalizeConfig(config)
+			local targetContainer = getTargetContainer()
+			local currentElementOrder = updateElementOrder()
+			local hasDescription = config.Description and config.Description ~= ""
+			local frameHeight = 42
+
+			local CurrentColor = parseColor(config.Default) or Color3.fromRGB(255, 255, 255)
+			local HasTransparency = config.Transparency ~= nil
+			local CurrentTransparency = HasTransparency and math.clamp(tonumber(config.Transparency) or 0, 0, 1) or nil
+
+			local PickerFrame = Solace.Instance("Frame", {
+				Parent = targetContainer,
+				BackgroundColor3 = Solace.FrameColor,
+				BackgroundTransparency = Solace.FrameTransparency,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, frameHeight),
+				ZIndex = 1,
+				LayoutOrder = currentElementOrder,
+			})
+
+			Solace.Instance("UICorner", {
+				Parent = PickerFrame,
+				CornerRadius = UDim.new(0, 10),
+			})
+
+			Solace.Instance("TextLabel", {
+				Parent = PickerFrame,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -60, 1, 0),
+				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
+				FontFace = Solace.CustomFont,
+				Text = config.Name,
+				TextColor3 = Color3.fromRGB(240, 240, 240),
+				TextSize = 14,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ZIndex = 2,
+			})
+
+			if hasDescription then
+				Solace.Instance("TextLabel", {
+					Parent = PickerFrame,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, -70, 0, 12),
+					Position = UDim2.new(0, 10, 0, 22),
+					FontFace = Solace.CustomFont,
+					Text = config.Description,
+					TextColor3 = Color3.fromRGB(140, 140, 140),
+					TextSize = 12,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextWrapped = false,
+					TextTruncate = Enum.TextTruncate.None,
+					ZIndex = 2,
+				})
+			end
+
+			local SwatchHolder = Solace.Instance("Frame", {
+				Parent = PickerFrame,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(0, 26, 0, 26),
+				Position = UDim2.new(1, -36, 0.5, -13),
+				ZIndex = 2,
+			})
+
+			if HasTransparency then
+				local checker = Solace.Instance("ImageLabel", {
+					Parent = SwatchHolder,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 1, 0),
+					Image = CHECKER_IMAGE,
+					ImageTransparency = 0.45,
+					ScaleType = Enum.ScaleType.Tile,
+					TileSize = UDim2.fromOffset(40, 40),
+					ZIndex = 2,
+				})
+				Solace.Instance("UICorner", { Parent = checker, CornerRadius = UDim.new(0, 9) })
+			end
+
+			local Swatch = Solace.Instance("TextButton", {
+				Parent = SwatchHolder,
+				BackgroundColor3 = CurrentColor,
+				BackgroundTransparency = CurrentTransparency or 0,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 1, 0),
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 3,
+			})
+			Solace.Instance("UICorner", { Parent = Swatch, CornerRadius = UDim.new(0, 9) })
+			Solace.Instance("UIStroke", {
+				Parent = Swatch,
+				Color = Color3.fromRGB(255, 255, 255),
+				Thickness = 1,
+				Transparency = 0.8,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			})
+
+			local function ApplyValue(color, transparency, fireCallback)
+				CurrentColor = color
+				if HasTransparency then
+					CurrentTransparency = math.clamp(tonumber(transparency) or CurrentTransparency or 0, 0, 1)
+				end
+				Swatch.BackgroundColor3 = CurrentColor
+				Swatch.BackgroundTransparency = CurrentTransparency or 0
+				if fireCallback then
+					local color3, alpha = CurrentColor, CurrentTransparency
+					task.spawn(function()
+						Solace.SafeCallback(config.Callback, color3, alpha)
+					end)
+				end
+			end
+
+			local dialogOpen = false
+
+			local function OpenDialog()
+				if dialogOpen then
+					return
+				end
+				dialogOpen = true
+
+				local hue, sat, vib = CurrentColor:ToHSV()
+				local alpha = CurrentTransparency or 0
+				local dialogConnections = {}
+				local dragMode = nil
+
+				local function track(connection)
+					table.insert(dialogConnections, connection)
+					return addConnection(connection)
+				end
+
+				local padding = 14
+				local top = 34
+				local mapSize = Vector2.new(160, 158)
+				local barHeight = 192
+				local hueX = 180
+				local alphaX = 200
+				local inputsX = HasTransparency and 226 or 206
+				local fieldWidth = 128
+				local fieldHeight = 32
+				local previewY = top + mapSize.Y + 10
+				local buttonsY = top + barHeight + 12
+				local contentWidth = inputsX + fieldWidth
+				local contentHeight = buttonsY + 34
+
+				local Overlay = Solace.Instance("TextButton", {
+					Parent = Main,
+					BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+					BackgroundTransparency = 0.45,
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 1, 0),
+					Text = "",
+					AutoButtonColor = false,
+					ZIndex = 200,
+				})
+				Solace.Instance("UICorner", { Parent = Overlay, CornerRadius = UDim.new(0, 9) })
+
+				local Dialog = Solace.Instance("Frame", {
+					Parent = Overlay,
+					BackgroundColor3 = Solace.MainFrameColor,
+					BackgroundTransparency = Solace.UITransparency,
+					BorderSizePixel = 0,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.new(0, contentWidth + padding * 2, 0, contentHeight + padding * 2),
+					Active = true,
+					ZIndex = 201,
+				})
+				Solace.Instance("UICorner", { Parent = Dialog, CornerRadius = UDim.new(0, 10) })
+
+				local Content = Solace.Instance("Frame", {
+					Parent = Dialog,
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0, padding, 0, padding),
+					Size = UDim2.new(1, -padding * 2, 1, -padding * 2),
+					ZIndex = 202,
+				})
+
+				Solace.Instance("TextLabel", {
+					Parent = Content,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 22),
+					FontFace = Solace.CustomFontBold,
+					Text = tostring(config.Name or "Color Picker"),
+					TextColor3 = Color3.fromRGB(255, 255, 255),
+					TextSize = 18,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 202,
+				})
+
+				local function CreateKnob(parent)
+					local knob = Solace.Instance("Frame", {
+						Parent = parent,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Size = UDim2.new(0, 14, 0, 14),
+						BorderSizePixel = 0,
+						ZIndex = 205,
+					})
+					Solace.Instance("UICorner", { Parent = knob, CornerRadius = UDim.new(1, 0) })
+					Solace.Instance("UIStroke", {
+						Parent = knob,
+						Color = Color3.fromRGB(255, 255, 255),
+						Thickness = 2,
+						Transparency = 0.1,
+					})
+					return knob
+				end
+
+				local SatVibMap = Solace.Instance("ImageLabel", {
+					Parent = Content,
+					Position = UDim2.new(0, 0, 0, top),
+					Size = UDim2.fromOffset(mapSize.X, mapSize.Y),
+					Image = SATVIB_IMAGE,
+					BorderSizePixel = 0,
+					ZIndex = 203,
+				})
+				Solace.Instance("UICorner", { Parent = SatVibMap, CornerRadius = UDim.new(0, 8) })
+				local MapKnob = CreateKnob(SatVibMap)
+
+				local hueKeypoints = {}
+				for index = 0, 10 do
+					table.insert(hueKeypoints, ColorSequenceKeypoint.new(index / 10, Color3.fromHSV(index / 10, 1, 1)))
+				end
+				local HueBar = Solace.Instance("Frame", {
+					Parent = Content,
+					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BorderSizePixel = 0,
+					Position = UDim2.new(0, hueX, 0, top),
+					Size = UDim2.fromOffset(6, barHeight),
+					ZIndex = 203,
+				})
+				Solace.Instance("UICorner", { Parent = HueBar, CornerRadius = UDim.new(1, 0) })
+				Solace.Instance(
+					"UIGradient",
+					{ Parent = HueBar, Color = ColorSequence.new(hueKeypoints), Rotation = 90 }
+				)
+				local HueKnob = CreateKnob(HueBar)
+
+				local AlphaBar, AlphaFill, AlphaKnob
+				if HasTransparency then
+					AlphaBar = Solace.Instance("Frame", {
+						Parent = Content,
+						BackgroundTransparency = 1,
+						Position = UDim2.new(0, alphaX, 0, top),
+						Size = UDim2.fromOffset(6, barHeight),
+						ZIndex = 203,
+					})
+					local alphaChecker = Solace.Instance("ImageLabel", {
+						Parent = AlphaBar,
+						BackgroundTransparency = 1,
+						Size = UDim2.new(1, 0, 1, 0),
+						Image = CHECKER_IMAGE,
+						ImageTransparency = 0.45,
+						ScaleType = Enum.ScaleType.Tile,
+						TileSize = UDim2.fromOffset(40, 40),
+						ZIndex = 203,
+					})
+					Solace.Instance("UICorner", { Parent = alphaChecker, CornerRadius = UDim.new(1, 0) })
+					AlphaFill = Solace.Instance("Frame", {
+						Parent = AlphaBar,
+						BorderSizePixel = 0,
+						Size = UDim2.new(1, 0, 1, 0),
+						ZIndex = 204,
+					})
+					Solace.Instance("UICorner", { Parent = AlphaFill, CornerRadius = UDim.new(1, 0) })
+					Solace.Instance("UIGradient", {
+						Parent = AlphaFill,
+						Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0),
+							NumberSequenceKeypoint.new(1, 1),
+						}),
+						Rotation = 270,
+					})
+					AlphaKnob = CreateKnob(AlphaBar)
+				end
+
+				local function CreatePreview(x)
+					local checker = Solace.Instance("ImageLabel", {
+						Parent = Content,
+						BackgroundTransparency = 1,
+						Position = UDim2.new(0, x, 0, previewY),
+						Size = UDim2.fromOffset(75, 24),
+						Image = CHECKER_IMAGE,
+						ImageTransparency = 0.45,
+						ScaleType = Enum.ScaleType.Tile,
+						TileSize = UDim2.fromOffset(40, 40),
+						ZIndex = 203,
+					})
+					Solace.Instance("UICorner", { Parent = checker, CornerRadius = UDim.new(0, 8) })
+					local preview = Solace.Instance("Frame", {
+						Parent = checker,
+						BorderSizePixel = 0,
+						Size = UDim2.new(1, 0, 1, 0),
+						ZIndex = 204,
+					})
+					Solace.Instance("UICorner", { Parent = preview, CornerRadius = UDim.new(0, 8) })
+					return preview
+				end
+
+				local SolidPreview = CreatePreview(0)
+				local AlphaPreview = CreatePreview(85)
+
+				local Fields = Solace.Instance("Frame", {
+					Parent = Content,
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0, inputsX, 0, top),
+					Size = UDim2.fromOffset(fieldWidth, barHeight),
+					ZIndex = 202,
+				})
+				Solace.Instance("UIListLayout", {
+					Parent = Fields,
+					Padding = UDim.new(0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				})
+
+				local function CreateField(label, order)
+					local field = Solace.Instance("Frame", {
+						Parent = Fields,
+						BackgroundColor3 = Solace.FrameColor,
+						BackgroundTransparency = 0.55,
+						BorderSizePixel = 0,
+						Size = UDim2.fromOffset(fieldWidth, fieldHeight),
+						LayoutOrder = order,
+						ZIndex = 203,
+					})
+					Solace.Instance("UICorner", { Parent = field, CornerRadius = UDim.new(0, 8) })
+					local accent = Solace.Instance("Frame", {
+						Parent = field,
+						BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+						BackgroundTransparency = 0.3,
+						BorderSizePixel = 0,
+						Size = UDim2.new(1, -8, 0, 2),
+						Position = UDim2.new(0, 4, 1, -4),
+						ZIndex = 204,
+					})
+					Solace.Instance("UIGradient", {
+						Parent = accent,
+						Color = ColorSequence.new({
+							ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+							ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
+							ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+						}),
+					})
+					Solace.Instance("TextLabel", {
+						Parent = field,
+						BackgroundTransparency = 1,
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -8, 0, 0),
+						Size = UDim2.new(0, 40, 1, -2),
+						FontFace = Solace.CustomFont,
+						Text = label,
+						TextColor3 = Color3.fromRGB(160, 160, 160),
+						TextTransparency = 0.4,
+						TextSize = 12,
+						TextXAlignment = Enum.TextXAlignment.Right,
+						ZIndex = 204,
+					})
+					return Solace.Instance("TextBox", {
+						Parent = field,
+						BackgroundTransparency = 1,
+						Position = UDim2.new(0, 8, 0, 0),
+						Size = UDim2.new(1, -56, 1, -2),
+						FontFace = Solace.CustomFont,
+						Text = "",
+						TextColor3 = Color3.fromRGB(255, 255, 255),
+						TextSize = 12,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						ClearTextOnFocus = false,
+						ClipsDescendants = true,
+						ZIndex = 204,
+					})
+				end
+
+				local HexField = CreateField("Hex", 1)
+				local RedField = CreateField("Red", 2)
+				local GreenField = CreateField("Green", 3)
+				local BlueField = CreateField("Blue", 4)
+				local AlphaField = HasTransparency and CreateField("Alpha", 5) or nil
+
+				local function UpdateDialog()
+					local color = Color3.fromHSV(hue, sat, vib)
+					SatVibMap.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+					MapKnob.Position = UDim2.new(sat, 0, 1 - vib, 0)
+					MapKnob.BackgroundColor3 = color
+					HueKnob.Position = UDim2.new(0.5, 0, hue, 0)
+					HueKnob.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+					SolidPreview.BackgroundColor3 = color
+					AlphaPreview.BackgroundColor3 = color
+					AlphaPreview.BackgroundTransparency = HasTransparency and alpha or 0
+					HexField.Text = "#" .. color:ToHex()
+					RedField.Text = tostring(math.floor(color.R * 255 + 0.5))
+					GreenField.Text = tostring(math.floor(color.G * 255 + 0.5))
+					BlueField.Text = tostring(math.floor(color.B * 255 + 0.5))
+					if HasTransparency then
+						AlphaFill.BackgroundColor3 = color
+						AlphaKnob.Position = UDim2.new(0.5, 0, 1 - alpha, 0)
+						AlphaKnob.BackgroundColor3 = color
+						AlphaField.Text = tostring(math.floor((1 - alpha) * 100 + 0.5)) .. "%"
+					end
+				end
+
+				local function CloseDialog()
+					for _, connection in ipairs(dialogConnections) do
+						if connection.Connected then
+							connection:Disconnect()
+						end
+					end
+					Overlay:Destroy()
+					dialogOpen = false
+				end
+
+				local function PointerPosition(input)
+					local inset = GuiService:GetGuiInset()
+					return Vector2.new(input.Position.X + inset.X, input.Position.Y + inset.Y)
+				end
+
+				local function RelativePosition(guiObject, input)
+					local position = PointerPosition(input)
+					local relative = (position - guiObject.AbsolutePosition) / guiObject.AbsoluteSize
+					return math.clamp(relative.X, 0, 1), math.clamp(relative.Y, 0, 1)
+				end
+
+				local function UpdateFromPointer(input)
+					if dragMode == "SatVib" then
+						local x, y = RelativePosition(SatVibMap, input)
+						sat, vib = x, 1 - y
+					elseif dragMode == "Hue" then
+						local _, y = RelativePosition(HueBar, input)
+						hue = y
+					elseif dragMode == "Alpha" then
+						local _, y = RelativePosition(AlphaBar, input)
+						alpha = 1 - y
+					end
+					UpdateDialog()
+				end
+
+				local function BindDrag(guiObject, mode)
+					track(guiObject.InputBegan:Connect(function(input)
+						if
+							input.UserInputType == Enum.UserInputType.MouseButton1
+							or input.UserInputType == Enum.UserInputType.Touch
+						then
+							dragMode = mode
+							UpdateFromPointer(input)
+						end
+					end))
+				end
+
+				BindDrag(SatVibMap, "SatVib")
+				BindDrag(HueBar, "Hue")
+				if AlphaBar then
+					BindDrag(AlphaBar, "Alpha")
+				end
+
+				track(UserInputService.InputChanged:Connect(function(input)
+					if
+						dragMode
+						and (
+							input.UserInputType == Enum.UserInputType.MouseMovement
+							or input.UserInputType == Enum.UserInputType.Touch
+						)
+					then
+						UpdateFromPointer(input)
+					end
+				end))
+
+				track(UserInputService.InputEnded:Connect(function(input)
+					if
+						input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch
+					then
+						dragMode = nil
+					end
+				end))
+
+				track(HexField.FocusLost:Connect(function(enterPressed)
+					if enterPressed then
+						local color = parseColor(HexField.Text)
+						if color then
+							hue, sat, vib = color:ToHSV()
+						end
+					end
+					UpdateDialog()
+				end))
+
+				for _, channel in ipairs({ { RedField, "R" }, { GreenField, "G" }, { BlueField, "B" } }) do
+					track(channel[1].FocusLost:Connect(function(enterPressed)
+						if enterPressed then
+							local color = Color3.fromHSV(hue, sat, vib)
+							local rgb = {
+								R = math.floor(color.R * 255 + 0.5),
+								G = math.floor(color.G * 255 + 0.5),
+								B = math.floor(color.B * 255 + 0.5),
+							}
+							rgb[channel[2]] = math.clamp(tonumber(channel[1].Text) or 0, 0, 255)
+							hue, sat, vib = Color3.fromRGB(rgb.R, rgb.G, rgb.B):ToHSV()
+						end
+						UpdateDialog()
+					end))
+				end
+
+				if AlphaField then
+					track(AlphaField.FocusLost:Connect(function(enterPressed)
+						if enterPressed then
+							local opacity = math.clamp(tonumber((AlphaField.Text:gsub("%%", ""))) or 0, 0, 100)
+							alpha = 1 - opacity / 100
+						end
+						UpdateDialog()
+					end))
+				end
+
+				local Buttons = Solace.Instance("Frame", {
+					Parent = Content,
+					BackgroundTransparency = 1,
+					Position = UDim2.new(0, 0, 0, buttonsY),
+					Size = UDim2.new(1, 0, 0, 34),
+					ZIndex = 202,
+				})
+
+				local function CreateDialogButton(text, position, primary, callback)
+					local button = Solace.Instance("TextButton", {
+						Parent = Buttons,
+						BackgroundColor3 = primary and Solace.AccentColor or Solace.FrameColor,
+						BackgroundTransparency = primary and 0.14 or 0.55,
+						BorderSizePixel = 0,
+						Position = position,
+						Size = UDim2.new(0.5, -3, 1, 0),
+						FontFace = Solace.CustomFont,
+						Text = text,
+						TextColor3 = Color3.fromRGB(240, 240, 240),
+						TextSize = 14,
+						AutoButtonColor = false,
+						ZIndex = 203,
+					})
+					Solace.Instance("UICorner", { Parent = button, CornerRadius = UDim.new(0, 7) })
+					track(button.MouseButton1Click:Connect(callback))
+				end
+
+				CreateDialogButton("Cancel", UDim2.new(0, 0, 0, 0), false, CloseDialog)
+				CreateDialogButton("Apply", UDim2.new(0.5, 3, 0, 0), true, function()
+					ApplyValue(Color3.fromHSV(hue, sat, vib), alpha, true)
+					CloseDialog()
+				end)
+
+				UpdateDialog()
+				playOpenAnimation(Dialog)
+			end
+
+			addConnection(Swatch.MouseButton1Click:Connect(OpenDialog))
+
+			local function SetValue(value, transparency)
+				local color = parseColor(value)
+				if type(value) == "table" and value.Transparency ~= nil then
+					transparency = value.Transparency
+				end
+				if color then
+					ApplyValue(color, transparency, true)
+				end
+			end
+
+			local function GetValue()
+				return CurrentColor, CurrentTransparency
+			end
+
+			task.spawn(function()
+				Solace.SafeCallback(config.Callback, CurrentColor, CurrentTransparency)
+			end)
+
+			targetContainer.CanvasPosition = Vector2.zero
+
+			local element = {
+				Type = "ColorPicker",
+				Name = config.Name,
+				Id = resolveElementId(config),
+				Instance = PickerFrame,
+			}
+
+			table.insert(Tabs[tabIndex].Elements, element)
+
+			table.insert(Solace.SaveableElements, {
+				Element = element,
+				TabName = Tabs[tabIndex].Name,
+				GetValue = function()
+					return { Color = "#" .. CurrentColor:ToHex(), Transparency = CurrentTransparency }
+				end,
+				SetValue = SetValue,
+			})
+
+			return createHandle(PickerFrame, "ColorPicker", config, {
+				SetValue = SetValue,
+				GetValue = GetValue,
+			})
+		end
+
+		TabElements.Colorpicker = TabElements.ColorPicker
 
 		function TabElements.Label(config)
 			config = normalizeConfig(config)
