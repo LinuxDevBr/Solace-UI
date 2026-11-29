@@ -45,7 +45,7 @@ local UI = Solace.Create({
 			{
 				Type = "Luarmor",
 				Name = "Luarmor",
-				Icon = "shield",
+				Icon = "https://raw.githubusercontent.com/LinuxDevBr/Solace-UI/main/assets/luarmor.png",
 				ScriptId = "",
 				URL = "https://ads.luarmor.net/get_key?for=",
 			},
