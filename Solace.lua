@@ -2040,28 +2040,20 @@ local function createSelectorBar(parent, x, selected, zIndex)
 	return selectorBar
 end
 
-local function playOpenAnimation(frame, targetTransparency)
+local function playOpenAnimation(frame)
 	local finalSize = frame.Size
 	local clipsDescendants = frame.ClipsDescendants
 	frame:SetAttribute("Opening", true)
 	frame.ClipsDescendants = true
 	frame.Size = UDim2.new(finalSize.X.Scale, finalSize.X.Offset, 0, 100)
-	frame.BackgroundTransparency = 1
 
 	local sizeTween = TweenService:Create(
 		frame,
 		TweenInfo.new(1.1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 		{ Size = finalSize }
 	)
-	local backgroundTween = TweenService:Create(
-		frame,
-		TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
-		{ BackgroundTransparency = targetTransparency }
-	)
 	addTween(sizeTween)
-	addTween(backgroundTween)
 	sizeTween:Play()
-	backgroundTween:Play()
 	sizeTween.Completed:Once(function()
 		frame.ClipsDescendants = clipsDescendants
 		frame:SetAttribute("Opening", nil)
@@ -2559,7 +2551,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 		validating = false
 	end))
-	playOpenAnimation(panel, Solace.UITransparency)
+	playOpenAnimation(panel)
 	while keyGui.Parent and not accepted and not isDestroyed do
 		task.wait()
 	end
@@ -2900,7 +2892,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	task.defer(function()
 		ProtectGui(SolaceUI)
 		SolaceUI.Parent = parent
-		playOpenAnimation(Main, Solace.UITransparency)
+		playOpenAnimation(Main)
 
 		if isDebugUser() then
 			local loadTime = tick() - Solace.Debug.StartTime
