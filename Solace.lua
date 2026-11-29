@@ -4506,11 +4506,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end
 
 			local function UpdateCheckbox()
-				local tweenInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local tweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 				local stroke = CheckboxBox:FindFirstChild("UIStroke")
 				local checked = GetValue()
 				local boxTween = TweenService:Create(CheckboxBox, tweenInfo, {
-					BackgroundColor3 = checked and Solace.AccentColor or Color3.fromRGB(90, 90, 90),
+					BackgroundColor3 = checked and Solace.AccentColor or Color3.fromRGB(50, 50, 50),
 				})
 				local iconGoal = { ImageTransparency = checked and 0 or 1 }
 				if checked then
@@ -4550,7 +4550,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 				isChecking = true
 				SetValue(not GetValue())
-				task.delay(0.25, function()
+				task.delay(0.12, function()
 					isChecking = false
 				end)
 			end)
