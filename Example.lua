@@ -37,6 +37,19 @@ local UI = Solace.Create({
 				Secret = "",
 			},
 			{
+				Type = "Panda",
+				Name = "Panda",
+				Icon = "https://raw.githubusercontent.com/LinuxDevBr/Solace-UI/main/assets/panda.png",
+				ServiceId = "",
+			},
+			{
+				Type = "Luarmor",
+				Name = "Luarmor",
+				Icon = "shield",
+				ScriptId = "",
+				URL = "https://ads.luarmor.net/get_key?for=",
+			},
+			{
 				Name = "Custom",
 				Icon = "key",
 				URL = "https://your-key-link.com",

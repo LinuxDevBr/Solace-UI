@@ -1700,8 +1700,50 @@ local function keySha256(value)
 	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x", table.unpack(words))
 end
 
-local function createPlatoboostProvider(provider)
+local function keyRequest(options)
 	local requestFunction = getKeyRequest()
+	if not requestFunction then
+		return nil, "This executor does not support HTTP requests."
+	end
+	local ok, response = pcall(requestFunction, options)
+	if not ok or type(response) ~= "table" then
+		return nil, "Could not connect to the key service."
+	end
+	local body = response.Body or response.body or ""
+	local decoded = nil
+	if body ~= "" then
+		local decodeOk, result = pcall(HttpService.JSONDecode, HttpService, body)
+		if decodeOk then
+			decoded = result
+		end
+	end
+	return { Status = response.StatusCode or response.status_code, Body = body, Data = decoded }, nil
+end
+
+local function getClientIdentifier()
+	if gethwid then
+		local ok, hwid = pcall(gethwid)
+		if ok and hwid and hwid ~= "" then
+			return tostring(hwid)
+		end
+	end
+	local ok, clientId = pcall(function()
+		return game:GetService("RbxAnalyticsService"):GetClientId()
+	end)
+	if ok and clientId and clientId ~= "" then
+		return clientId
+	end
+	return tostring(LocalPlayer.UserId)
+end
+
+local function copyLink(link)
+	if not setclipboard then
+		return false, link
+	end
+	return (pcall(setclipboard, link)), link
+end
+
+local function createPlatoboostProvider(provider)
 	local serviceId = tostring(normalizeConfig(provider).ServiceId or "")
 	local secret = tostring(provider.Secret or "")
 	local identifier = keySha256(tostring(provider.Identifier or LocalPlayer.UserId))
@@ -1709,24 +1751,6 @@ local function createPlatoboostProvider(provider)
 	local cachedLink = nil
 	local cachedAt = 0
 	local busy = false
-	local function call(options)
-		if not requestFunction then
-			return nil, "This executor does not support HTTP requests."
-		end
-		local ok, response = pcall(requestFunction, options)
-		if not ok or type(response) ~= "table" then
-			return nil, "Could not connect to the key service."
-		end
-		local status = response.StatusCode or response.status_code
-		local body = response.Body or response.body or ""
-		local decoded = nil
-		if body ~= "" then
-			pcall(function()
-				decoded = HttpService:JSONDecode(body)
-			end)
-		end
-		return { Status = status, Data = decoded }, nil
-	end
 	local function nonce()
 		local result = ""
 		for _ = 1, 16 do
@@ -1741,7 +1765,7 @@ local function createPlatoboostProvider(provider)
 		if cachedLink and cachedAt + 600 > os.time() then
 			return true, cachedLink
 		end
-		local response, errorMessage = call({
+		local response, errorMessage = keyRequest({
 			Url = host .. "/public/start",
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
@@ -1775,7 +1799,7 @@ local function createPlatoboostProvider(provider)
 			.. HttpService:UrlEncode(key)
 			.. "&nonce="
 			.. currentNonce
-		local response, errorMessage = call({ Url = url, Method = "GET" })
+		local response, errorMessage = keyRequest({ Url = url, Method = "GET" })
 		busy = false
 		if not response then
 			return false, errorMessage
@@ -1789,7 +1813,7 @@ local function createPlatoboostProvider(provider)
 		end
 		if not data.valid and string.sub(key, 1, 4) == "KEY_" then
 			local redeemNonce = nonce()
-			local redeemResponse, redeemError = call({
+			local redeemResponse, redeemError = keyRequest({
 				Url = host .. "/public/redeem/" .. serviceId,
 				Method = "POST",
 				Headers = { ["Content-Type"] = "application/json" },
@@ -1817,13 +1841,91 @@ local function createPlatoboostProvider(provider)
 		Verify = verify,
 		Copy = function()
 			local success, link = getLink()
-			if success and setclipboard then
-				pcall(setclipboard, link)
+			if not success then
+				return false
 			end
-			return success, link
+			return copyLink(link)
 		end,
 	}
 end
+
+local function createPandaProvider(provider)
+	local serviceId = HttpService:UrlEncode(tostring(normalizeConfig(provider).ServiceId or ""))
+	local hwid = HttpService:UrlEncode(tostring(provider.Identifier or getClientIdentifier()))
+	local host = provider.Host or "https://pandadevelopment.net"
+	return {
+		Verify = function(key)
+			local response, errorMessage = keyRequest({
+				Url = host
+					.. "/v2_validation?key="
+					.. HttpService:UrlEncode(key)
+					.. "&service="
+					.. serviceId
+					.. "&hwid="
+					.. hwid,
+				Method = "GET",
+			})
+			if not response then
+				return false, errorMessage
+			end
+			local data = response.Data
+			if type(data) ~= "table" then
+				return false, "Invalid response from the key service."
+			end
+			if data.V2_Authentication == "success" then
+				return true, "Key validated."
+			end
+			return false, data.reason or data.message or "Invalid key."
+		end,
+		Copy = function()
+			local response = keyRequest({
+				Url = host .. "/getkey?service=" .. serviceId .. "&hwid=" .. hwid,
+				Method = "GET",
+			})
+			local link = response and response.Status == 200 and string.match(response.Body, "https?://%S+")
+			if not link then
+				return false
+			end
+			return copyLink(link)
+		end,
+	}
+end
+
+local luarmorLibrary = nil
+
+local function createLuarmorProvider(provider)
+	local scriptId = tostring(provider.ScriptId or "")
+	return {
+		Verify = function(key)
+			if not luarmorLibrary then
+				local ok, library = pcall(function()
+					return loadstring(game:HttpGet("https://sdkapi-public.luarmor.net/library.lua"))()
+				end)
+				if not ok or type(library) ~= "table" then
+					return false, "Could not load the Luarmor library."
+				end
+				luarmorLibrary = library
+			end
+			luarmorLibrary.script_id = scriptId
+			local ok, result = pcall(luarmorLibrary.check_key, key)
+			if not ok or type(result) ~= "table" then
+				return false, "Could not connect to the key service."
+			end
+			if result.code == "KEY_VALID" then
+				getgenv().script_key = key
+				return true, result.message or "Key validated."
+			end
+			return false, result.message or "Invalid key."
+		end,
+	}
+end
+
+local KeyProviderFactories = {
+	platoboost = createPlatoboostProvider,
+	panda = createPandaProvider,
+	pandadevelopment = createPandaProvider,
+	luarmor = createLuarmorProvider,
+}
 
 local function resolveKeyProviders(keyConfig)
 	keyConfig = normalizeConfig(keyConfig)
@@ -1839,9 +1941,9 @@ local function resolveKeyProviders(keyConfig)
 		if type(provider) == "table" then
 			local providerType = string.lower(tostring(provider.Type or ""))
 			local resolved = nil
-			if providerType == "platoboost" then
-				resolved = createPlatoboostProvider(provider)
-				resolved.Name = provider.Name or "Platoboost"
+			if KeyProviderFactories[providerType] then
+				resolved = KeyProviderFactories[providerType](provider)
+				resolved.Name = provider.Name or tostring(provider.Type)
 			elseif type(provider.Verify) == "function" then
 				resolved = {
 					Verify = provider.Verify,
@@ -2327,23 +2429,27 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 	end))
 	addConnection(getButton.MouseButton1Click:Connect(function()
-		local candidates = activeProviders()
-		for _, provider in ipairs(candidates) do
+		local copied = false
+		for _, provider in ipairs(activeProviders()) do
 			if provider.Copy then
 				local ok, result = pcall(provider.Copy)
-				if ok and result then
-					status.TextColor3 = Color3.fromRGB(140, 220, 160)
-					status.Text = "Key link copied to clipboard."
-					return
-				end
+				copied = ok and result == true
+			end
+			if not copied and provider.URL then
+				copied = copyLink(provider.URL)
+			end
+			if copied then
+				break
 			end
 		end
-		local fallbackURL = (hasProviderChoice and candidates[1] and candidates[1].URL) or keyConfig.URL
-		if fallbackURL and setclipboard then
-			pcall(setclipboard, fallbackURL)
+		if not copied and keyConfig.URL then
+			copied = copyLink(keyConfig.URL)
+		end
+		if copied then
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
 			status.Text = "Key link copied to clipboard."
 		else
+			status.TextColor3 = Color3.fromRGB(255, 130, 130)
 			status.Text = "No key link has been configured."
 		end
 	end))
