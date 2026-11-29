@@ -1960,6 +1960,7 @@ local function createSpringMotor(initialValue, onStep)
 	local motor = { Value = initialValue, Velocity = 0 }
 	local target = initialValue
 	local frequency = 4
+	local dampingRatio = 1
 	local connection = nil
 
 	local function stop()
@@ -1969,9 +1970,31 @@ local function createSpringMotor(initialValue, onStep)
 		end
 	end
 
-	function motor.SetGoal(goal, goalFrequency)
+	local function step(deltaTime)
+		local angular = frequency * 2 * math.pi
+		local offset = motor.Value - target
+		local velocity = motor.Velocity
+		local decay = math.exp(-dampingRatio * angular * deltaTime)
+		local newPosition, newVelocity
+		if dampingRatio == 1 then
+			newPosition = (offset * (1 + angular * deltaTime) + velocity * deltaTime) * decay + target
+			newVelocity = (velocity * (1 - angular * deltaTime) - offset * (angular * angular * deltaTime)) * decay
+		else
+			local c = math.sqrt(1 - dampingRatio * dampingRatio)
+			local i = math.cos(angular * c * deltaTime)
+			local j = math.sin(angular * c * deltaTime)
+			local z = j / c
+			local y = j / (angular * c)
+			newPosition = (offset * (i + dampingRatio * z) + velocity * y) * decay + target
+			newVelocity = (velocity * (i - z * dampingRatio) - offset * (z * angular)) * decay
+		end
+		return newPosition, newVelocity
+	end
+
+	function motor.SetGoal(goal, goalFrequency, goalDampingRatio)
 		target = goal
 		frequency = goalFrequency or 4
+		dampingRatio = math.clamp(goalDampingRatio or 1, 0.05, 1)
 		if connection then
 			return
 		end
@@ -1980,12 +2003,7 @@ local function createSpringMotor(initialValue, onStep)
 				stop()
 				return
 			end
-			local angular = frequency * 2 * math.pi
-			local offset = motor.Value - target
-			local decay = math.exp(-angular * deltaTime)
-			local position = (offset * (1 + angular * deltaTime) + motor.Velocity * deltaTime) * decay + target
-			local velocity = (motor.Velocity * (1 - angular * deltaTime) - offset * (angular * angular * deltaTime))
-				* decay
+			local position, velocity = step(deltaTime)
 			local complete = math.abs(velocity) < 0.001 and math.abs(position - target) < 0.001
 			motor.Value = complete and target or position
 			motor.Velocity = velocity
@@ -2027,7 +2045,7 @@ local function createSelectorBar(parent, x, selected, zIndex)
 	end)
 	local selectorBar = { Instance = bar }
 	function selectorBar.Set(isSelected)
-		sizeMotor.SetGoal(isSelected and 14 or 6, 6)
+		sizeMotor.SetGoal(isSelected and 14 or 6, 5, 0.45)
 		transparencyMotor.SetGoal(isSelected and 0 or 1, 8)
 	end
 	function selectorBar.Reset()
