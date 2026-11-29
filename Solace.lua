@@ -131,6 +131,8 @@ local function selfless(owner, fn)
 	end
 end
 
+local Solace = {}
+
 local ConfigAliases = {
 	Id = { "Flag" },
 	Default = { "CurrentKeybind" },
@@ -139,7 +141,6 @@ local ConfigAliases = {
 	ServiceId = { "Service" },
 	Description = { "Note" },
 	Providers = { "API" },
-	Provider = {},
 }
 
 local function normalizeConfig(config)
@@ -163,9 +164,9 @@ local function normalizeConfig(config)
 end
 
 local function createHandle(instance, elementType, config, methods)
-	local handle = { Instance = instance, Type = elementType, Name = config and config.Name }
+	local handle = { Instance = instance, Type = elementType, Name = config and (config.Name or config.Title) }
 	for key, value in pairs(methods or {}) do
-		handle[key] = value
+		handle[key] = selfless(handle, value)
 	end
 	if handle.SetValue and not handle.Set then
 		handle.Set = handle.SetValue
@@ -173,30 +174,102 @@ local function createHandle(instance, elementType, config, methods)
 	if handle.GetValue and not handle.Get then
 		handle.Get = handle.GetValue
 	end
-	handle.SetName = function(first, newName)
-		if first ~= handle then
-			newName = first
-		end
+	local customSetName = handle.SetName
+	handle.SetName = selfless(handle, function(newName)
 		newName = tostring(newName)
-		local oldName = handle.Name
-		for _, descendant in ipairs(instance:GetDescendants()) do
-			if (descendant:IsA("TextLabel") or descendant:IsA("TextButton")) and descendant.Text == oldName then
-				descendant.Text = newName
-				break
+		if customSetName then
+			customSetName(newName)
+		else
+			local oldName = handle.Name
+			for _, descendant in ipairs(instance:GetDescendants()) do
+				if (descendant:IsA("TextLabel") or descendant:IsA("TextButton")) and descendant.Text == oldName then
+					descendant.Text = newName
+					break
+				end
 			end
 		end
 		handle.Name = newName
-	end
-	handle.GetName = function()
-		return handle.Name
-	end
-	handle.SetVisible = selfless(handle, function(visible)
-		instance.Visible = visible and true or false
 	end)
+	handle.GetName = selfless(handle, function()
+		return handle.Name
+	end)
+	local customSetVisible = handle.SetVisible
+	handle.SetVisible = selfless(handle, function(visible)
+		visible = visible and true or false
+		if customSetVisible then
+			customSetVisible(visible)
+		end
+		instance.Visible = visible
+	end)
+	local customDestroy = handle.Destroy
 	handle.Destroy = selfless(handle, function()
+		if customDestroy then
+			customDestroy()
+		end
+		for index = #Solace.SaveableElements, 1, -1 do
+			local saved = Solace.SaveableElements[index]
+			if saved.Element and saved.Element.Instance == instance then
+				table.remove(Solace.SaveableElements, index)
+			end
+		end
 		instance:Destroy()
 	end)
 	return setmetatable(handle, { __index = instance })
+end
+
+local function bindPress(objects, onPress)
+	local pressing = false
+	local pressStart = nil
+	local moved = false
+	local activeInput = nil
+	for _, object in ipairs(objects) do
+		addConnection(object.InputBegan:Connect(function(input)
+			if
+				(
+					input.UserInputType == Enum.UserInputType.Touch
+					or input.UserInputType == Enum.UserInputType.MouseButton1
+				) and input.UserInputState == Enum.UserInputState.Begin
+			then
+				pressing = true
+				pressStart = input.Position
+				moved = false
+				activeInput = input
+			end
+		end))
+		addConnection(object.InputChanged:Connect(function(input)
+			if
+				pressing
+				and pressStart
+				and activeInput
+				and (
+					input.UserInputType == Enum.UserInputType.Touch
+					or input.UserInputType == Enum.UserInputType.MouseMovement
+				)
+			then
+				local delta = input.Position - pressStart
+				if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+					moved = true
+				end
+			end
+		end))
+		addConnection(object.InputEnded:Connect(function(input)
+			if
+				(
+					input.UserInputType == Enum.UserInputType.Touch
+					or input.UserInputType == Enum.UserInputType.MouseButton1
+				)
+				and pressing
+				and activeInput == input
+			then
+				pressing = false
+				activeInput = nil
+				if not moved then
+					onPress()
+				end
+				moved = false
+			end
+		end))
+	end
 end
 
 local LucideIcons = {
@@ -1020,8 +1093,6 @@ local LucideIcons = {
 	["zoom-out"] = "rbxassetid://10747384679",
 }
 
-local Solace = {}
-
 Solace.Debug = {
 	Enabled = false,
 	Users = {},
@@ -1224,8 +1295,10 @@ function Solace.LoadResizeSettings()
 			return
 		end
 		local data = HttpService:JSONDecode(json)
-		Solace.SavedResize.Width = data.Width or Solace.DefaultResize.Width
-		Solace.SavedResize.Height = data.Height or Solace.DefaultResize.Height
+		Solace.SavedResize.Width, Solace.SavedResize.Height = Solace.ValidateResizeSize(
+			tonumber(data.Width) or Solace.DefaultResize.Width,
+			tonumber(data.Height) or Solace.DefaultResize.Height
+		)
 	end)
 	if not ok then
 		print("Error loading resize settings:", err)
@@ -1372,7 +1445,10 @@ function Solace.SaveConfig(name)
 
 	for _, elementData in ipairs(Solace.SaveableElements or {}) do
 		local element = elementData.Element
-		local value = elementData.GetValue and elementData.GetValue() or nil
+		local value = nil
+		if elementData.GetValue then
+			value = elementData.GetValue()
+		end
 
 		if value ~= nil and not Solace.SaveExclusions[element.Name] then
 			local elementInfo = {
@@ -1502,9 +1578,6 @@ function Solace.RefreshConfigList()
 end
 
 function Solace.SafeCallback(Function, ...)
-	if Function == Solace then
-		return Solace.SafeCallback(...)
-	end
 	if not Function then
 		return
 	end
@@ -1971,54 +2044,42 @@ function Solace.ValidateKeySystem(keyConfig)
 		Active = true,
 	})
 	Solace.Instance("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 10) })
-	Solace.Instance(
-		"UIPadding",
-		{
-			Parent = panel,
-			PaddingTop = UDim.new(0, 16),
-			PaddingBottom = UDim.new(0, 16),
-			PaddingLeft = UDim.new(0, 22),
-			PaddingRight = UDim.new(0, 22),
-		}
-	)
-	Solace.Instance(
-		"UIListLayout",
-		{
-			Parent = panel,
-			Padding = UDim.new(0, 8),
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}
-	)
-	Solace.Instance(
-		"TextLabel",
-		{
-			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 26),
-			BackgroundTransparency = 1,
-			FontFace = Solace.CustomFontBold,
-			Text = tostring(keyTitle),
-			TextColor3 = Color3.fromRGB(255, 255, 255),
-			TextSize = 21,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 1,
-		}
-	)
-	Solace.Instance(
-		"TextLabel",
-		{
-			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 32),
-			BackgroundTransparency = 1,
-			FontFace = Solace.CustomFont,
-			Text = keyConfig.Description or "Enter your key to continue.",
-			TextColor3 = Color3.fromRGB(185, 185, 185),
-			TextSize = 14,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 2,
-		}
-	)
+	Solace.Instance("UIPadding", {
+		Parent = panel,
+		PaddingTop = UDim.new(0, 16),
+		PaddingBottom = UDim.new(0, 16),
+		PaddingLeft = UDim.new(0, 22),
+		PaddingRight = UDim.new(0, 22),
+	})
+	Solace.Instance("UIListLayout", {
+		Parent = panel,
+		Padding = UDim.new(0, 8),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+	Solace.Instance("TextLabel", {
+		Parent = panel,
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1,
+		FontFace = Solace.CustomFontBold,
+		Text = tostring(keyTitle),
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = 21,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 1,
+	})
+	Solace.Instance("TextLabel", {
+		Parent = panel,
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		FontFace = Solace.CustomFont,
+		Text = keyConfig.Description or "Enter your key to continue.",
+		TextColor3 = Color3.fromRGB(185, 185, 185),
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 2,
+	})
 	local inputFrame = Solace.Instance("Frame", {
 		Parent = panel,
 		BackgroundColor3 = Solace.FrameColor,
@@ -2076,56 +2137,47 @@ function Solace.ValidateKeySystem(keyConfig)
 		ClipsDescendants = true,
 		ZIndex = 4,
 	})
-	local status = Solace.Instance(
-		"TextLabel",
-		{
-			Parent = panel,
-			Size = UDim2.new(1, 0, 0, 22),
-			BackgroundTransparency = 1,
-			FontFace = Solace.CustomFont,
-			Text = "",
-			TextColor3 = Color3.fromRGB(255, 130, 130),
-			TextSize = 13,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 5,
-		}
-	)
+	local status = Solace.Instance("TextLabel", {
+		Parent = panel,
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundTransparency = 1,
+		FontFace = Solace.CustomFont,
+		Text = "",
+		TextColor3 = Color3.fromRGB(255, 130, 130),
+		TextSize = 13,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 5,
+	})
 	local actions = Solace.Instance(
 		"Frame",
 		{ Parent = panel, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 6 }
 	)
-	local getButton = Solace.Instance(
-		"TextButton",
-		{
-			Parent = actions,
-			Size = UDim2.new(0.48, 0, 1, 0),
-			BackgroundColor3 = Solace.AccentColor,
-			BackgroundTransparency = 0.14,
-			BorderSizePixel = 0,
-			FontFace = Solace.CustomFont,
-			Text = "Get Key",
-			TextColor3 = Color3.fromRGB(240, 240, 240),
-			TextSize = 14,
-			AutoButtonColor = false,
-		}
-	)
-	local submit = Solace.Instance(
-		"TextButton",
-		{
-			Parent = actions,
-			Size = UDim2.new(0.48, 0, 1, 0),
-			Position = UDim2.new(0.52, 0, 0, 0),
-			BackgroundColor3 = Solace.AccentColor,
-			BackgroundTransparency = 0.14,
-			BorderSizePixel = 0,
-			FontFace = Solace.CustomFont,
-			Text = "Validate",
-			TextColor3 = Color3.fromRGB(240, 240, 240),
-			TextSize = 14,
-			AutoButtonColor = false,
-		}
-	)
+	local getButton = Solace.Instance("TextButton", {
+		Parent = actions,
+		Size = UDim2.new(0.48, 0, 1, 0),
+		BackgroundColor3 = Solace.AccentColor,
+		BackgroundTransparency = 0.14,
+		BorderSizePixel = 0,
+		FontFace = Solace.CustomFont,
+		Text = "Get Key",
+		TextColor3 = Color3.fromRGB(240, 240, 240),
+		TextSize = 14,
+		AutoButtonColor = false,
+	})
+	local submit = Solace.Instance("TextButton", {
+		Parent = actions,
+		Size = UDim2.new(0.48, 0, 1, 0),
+		Position = UDim2.new(0.52, 0, 0, 0),
+		BackgroundColor3 = Solace.AccentColor,
+		BackgroundTransparency = 0.14,
+		BorderSizePixel = 0,
+		FontFace = Solace.CustomFont,
+		Text = "Validate",
+		TextColor3 = Color3.fromRGB(240, 240, 240),
+		TextSize = 14,
+		AutoButtonColor = false,
+	})
 	Solace.Instance("UICorner", { Parent = getButton, CornerRadius = UDim.new(0, 7) })
 	Solace.Instance("UICorner", { Parent = submit, CornerRadius = UDim.new(0, 7) })
 	local accepted = false
@@ -2287,9 +2339,8 @@ function Solace.ValidateKeySystem(keyConfig)
 	return accepted
 end
 
-function Solace.Notify(...)
-	local args = { ... }
-	local config = args[1] == Solace and args[2] or args[1]
+function Solace.Notify(config)
+	config = type(config) == "table" and config or {}
 	local parent = getInterfaceParent()
 	Solace.NotificationCounter = Solace.NotificationCounter + 1
 	local notificationId = Solace.NotificationCounter
@@ -2657,10 +2708,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 	end)
 
-	local defaultSize = UDim2.new(0, 620, 0, 395)
-
-	local savedWidth = Solace.SavedResize.Width or defaultSize.X.Offset
-	local savedHeight = Solace.SavedResize.Height or defaultSize.Y.Offset
+	local savedWidth = Solace.SavedResize.Width or Solace.DefaultResize.Width
+	local savedHeight = Solace.SavedResize.Height or Solace.DefaultResize.Height
 
 	local uiSize = UDim2.new(0, savedWidth, 0, savedHeight)
 
@@ -2768,10 +2817,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
 			local delta = currentPos - startPos
 
-			local newWidth = math.max(400, startSize.X.Offset + delta.X)
-			local newHeight = math.max(300, startSize.Y.Offset + delta.Y)
-
-			newWidth, newHeight = Solace.ValidateResizeSize(newWidth, newHeight)
+			local newWidth, newHeight =
+				Solace.ValidateResizeSize(startSize.X.Offset + delta.X, startSize.Y.Offset + delta.Y)
 
 			Main.Size = UDim2.new(0, newWidth, 0, newHeight)
 
@@ -3116,13 +3163,14 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			if element.Type == "Section" then
 				visibility[i] = false
 			else
-				visibility[i] = string.find(string.lower(element.Name), lowerQuery, 1, true) ~= nil
+				visibility[i] = string.find(string.lower(tostring(element.Name or "")), lowerQuery, 1, true) ~= nil
 			end
 		end
 
 		for i, element in ipairs(elements) do
 			if element.Type == "Section" then
-				local sectionMatchesQuery = string.find(string.lower(element.Name), lowerQuery, 1, true) ~= nil
+				local sectionMatchesQuery = string.find(string.lower(tostring(element.Name or "")), lowerQuery, 1, true)
+					~= nil
 				if sectionMatchesQuery then
 					visibility[i] = true
 					for j = i + 1, #elements do
@@ -3197,7 +3245,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						local currentValue = slider:GetAttribute("Value")
 						local min = slider:GetAttribute("Min")
 						local max = slider:GetAttribute("Max")
-						local targetPos = (currentValue - min) / (max - min)
+						local targetPos = max ~= min and (currentValue - min) / (max - min) or 0
 
 						fillBar.Size = UDim2.new(targetPos, 0, 1, 0)
 						knob.Position = UDim2.new(targetPos, 0, 0.5, 0)
@@ -3219,7 +3267,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 20),
 				ZIndex = 2,
-				LayoutOrder = tabOrder - 1,
+				LayoutOrder = tabIndex * 2 - 1,
 			})
 
 			Solace.Instance("TextLabel", {
@@ -3251,7 +3299,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			TextSize = 14,
 			ZIndex = 2,
 			AutoButtonColor = false,
-			LayoutOrder = tabIndex,
+			LayoutOrder = tabIndex * 2,
 		})
 
 		Solace.Instance("UICorner", {
@@ -3307,7 +3355,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Size = UDim2.new(1, -(textOffset + 20), 1, 0),
 			Position = UDim2.new(0, textOffset, 0, 0),
 			FontFace = Solace.CustomFont,
-			Text = config.Name,
+			Text = tostring(config.Name or ""),
 			TextColor3 = Color3.fromRGB(130, 130, 130),
 			TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -3580,6 +3628,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			ContainerListLayout = ContainerListLayout,
 			ElementOrder = 0,
 			TabHighlightBar = TabHighlightBar,
+			Select = SelectTab,
 		}
 
 		if config.Default then
@@ -3665,10 +3714,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local IconImage = nil
 			if Icon ~= "" then
-				local iconAsset = Icon
-				if LucideIcons[Icon] then
-					iconAsset = LucideIcons[Icon]
-				end
+				local iconAsset = resolveIcon(Icon)
 				IconImage = Solace.Instance("ImageLabel", {
 					Parent = BtnFrame,
 					BackgroundTransparency = 1,
@@ -4046,239 +4092,63 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				CornerRadius = UDim.new(1, 0),
 			})
 
-			local State = config.Default or false
+			local State = config.Default and true or false
 			Toggle:SetAttribute("State", State)
 
 			local isToggling = false
-			local isDragToggle = false
-			local dragStartToggle = nil
-			local hasMovedToggle = false
 
-			local function UpdateToggle(thisToggle)
-				if isToggling then
-					return
+			local function GetValue()
+				return Toggle:GetAttribute("State") == true
+			end
+
+			local function UpdateToggle()
+				local tweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local stroke = ToggleRail:FindFirstChild("UIStroke")
+				local enabled = GetValue()
+				local railTween = TweenService:Create(ToggleRail, tweenInfo, {
+					BackgroundColor3 = enabled and Solace.AccentColor or Color3.fromRGB(50, 50, 50),
+				})
+				local knobTween = TweenService:Create(ToggleKnob, tweenInfo, {
+					Position = enabled and UDim2.new(0, 20, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
+					BackgroundColor3 = enabled and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 180),
+				})
+				if stroke then
+					local strokeTween = TweenService:Create(stroke, tweenInfo, {
+						Thickness = enabled and 0 or 1,
+					})
+					addTween(strokeTween)
+					strokeTween:Play()
 				end
-				isToggling = true
-
-				local currentState = thisToggle:GetAttribute("State")
-				local thisRail = thisToggle:FindFirstChild("Rail")
-				local thisKnob = thisRail and thisRail:FindFirstChild("Knob")
-				local thisStroke = thisRail and thisRail:FindFirstChild("UIStroke")
-
-				if thisRail and thisKnob then
-					local tween = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-					if currentState then
-						local tween1 = TweenService:Create(thisRail, tween, {
-							BackgroundColor3 = Solace.AccentColor,
-						})
-						local tween2 = TweenService:Create(thisKnob, tween, {
-							Position = UDim2.new(0, 20, 0.5, -7),
-							BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-						})
-
-						if thisStroke then
-							local tween3 = TweenService:Create(thisStroke, tween, {
-								Thickness = 0,
-							})
-							addTween(tween3)
-							tween3:Play()
-						end
-
-						addTween(tween1)
-						addTween(tween2)
-						tween1:Play()
-						tween2:Play()
-					else
-						local tween1 = TweenService:Create(thisRail, tween, {
-							BackgroundColor3 = Color3.fromRGB(50, 50, 50),
-						})
-						local tween2 = TweenService:Create(thisKnob, tween, {
-							Position = UDim2.new(0, 2, 0.5, -7),
-							BackgroundColor3 = Color3.fromRGB(180, 180, 180),
-						})
-
-						if thisStroke then
-							local tween3 = TweenService:Create(thisStroke, tween, {
-								Thickness = 1,
-							})
-							addTween(tween3)
-							tween3:Play()
-						end
-
-						addTween(tween1)
-						addTween(tween2)
-						tween1:Play()
-						tween2:Play()
-					end
-				end
-
-				task.wait(0.12)
-				isToggling = false
+				addTween(railTween)
+				addTween(knobTween)
+				railTween:Play()
+				knobTween:Play()
 			end
 
 			local function SetValue(newState)
+				newState = newState and true or false
 				Toggle:SetAttribute("State", newState)
-				UpdateToggle(Toggle)
+				UpdateToggle()
 				task.spawn(function()
 					Solace.SafeCallback(config.Callback, newState)
 				end)
 			end
 
-			UpdateToggle(Toggle)
+			UpdateToggle()
 			task.spawn(function()
 				Solace.SafeCallback(config.Callback, State)
 			end)
 
-			local function toggleSwitch()
-				if not isToggling and not hasMovedToggle then
-					local newState = not Toggle:GetAttribute("State")
-					SetValue(newState)
+			bindPress({ ToggleRail, ToggleKnob, Toggle }, function()
+				if isToggling then
+					return
 				end
-			end
-
-			local activeToggleInput = nil
-
-			addConnection(ToggleRail.InputBegan:Connect(function(input)
-				if
-					(
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseButton1
-					) and input.UserInputState == Enum.UserInputState.Begin
-				then
-					isDragToggle = true
-					dragStartToggle = input.Position
-					hasMovedToggle = false
-					activeToggleInput = input
-				end
-			end))
-
-			addConnection(ToggleRail.InputChanged:Connect(function(input)
-				if
-					isDragToggle
-					and dragStartToggle
-					and activeToggleInput
-					and (
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseMovement
-					)
-				then
-					local delta = input.Position - dragStartToggle
-					if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-						hasMovedToggle = true
-					end
-				end
-			end))
-
-			addConnection(ToggleRail.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.Touch
-					or input.UserInputType == Enum.UserInputType.MouseButton1
-				then
-					if isDragToggle and activeToggleInput == input then
-						isDragToggle = false
-						activeToggleInput = nil
-						if not hasMovedToggle then
-							toggleSwitch()
-						end
-						hasMovedToggle = false
-					end
-				end
-			end))
-
-			addConnection(ToggleKnob.InputBegan:Connect(function(input)
-				if
-					(
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseButton1
-					) and input.UserInputState == Enum.UserInputState.Begin
-				then
-					isDragToggle = true
-					dragStartToggle = input.Position
-					hasMovedToggle = false
-					activeToggleInput = input
-				end
-			end))
-
-			addConnection(ToggleKnob.InputChanged:Connect(function(input)
-				if
-					isDragToggle
-					and dragStartToggle
-					and activeToggleInput
-					and (
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseMovement
-					)
-				then
-					local delta = input.Position - dragStartToggle
-					if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-						hasMovedToggle = true
-					end
-				end
-			end))
-
-			addConnection(ToggleKnob.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.Touch
-					or input.UserInputType == Enum.UserInputType.MouseButton1
-				then
-					if isDragToggle and activeToggleInput == input then
-						isDragToggle = false
-						activeToggleInput = nil
-						if not hasMovedToggle then
-							toggleSwitch()
-						end
-						hasMovedToggle = false
-					end
-				end
-			end))
-
-			addConnection(Toggle.InputBegan:Connect(function(input)
-				if
-					(
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseButton1
-					) and input.UserInputState == Enum.UserInputState.Begin
-				then
-					isDragToggle = true
-					dragStartToggle = input.Position
-					hasMovedToggle = false
-					activeToggleInput = input
-				end
-			end))
-
-			addConnection(Toggle.InputChanged:Connect(function(input)
-				if
-					isDragToggle
-					and dragStartToggle
-					and activeToggleInput
-					and (
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseMovement
-					)
-				then
-					local delta = input.Position - dragStartToggle
-					if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-						hasMovedToggle = true
-					end
-				end
-			end))
-
-			addConnection(Toggle.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.Touch
-					or input.UserInputType == Enum.UserInputType.MouseButton1
-				then
-					if isDragToggle and activeToggleInput == input then
-						isDragToggle = false
-						activeToggleInput = nil
-						if not hasMovedToggle then
-							toggleSwitch()
-						end
-						hasMovedToggle = false
-					end
-				end
-			end))
+				isToggling = true
+				SetValue(not GetValue())
+				task.delay(0.12, function()
+					isToggling = false
+				end)
+			end)
 
 			targetContainer.CanvasPosition = Vector2.zero
 
@@ -4294,19 +4164,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			table.insert(Solace.SaveableElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
-				GetValue = function()
-					local attr = Toggle:GetAttribute("State")
-					return attr ~= nil and attr or false
-				end,
+				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
 			return createHandle(Toggle, "Toggle", config, {
 				SetValue = SetValue,
-				GetValue = function()
-					local attr = Toggle:GetAttribute("State")
-					return attr ~= nil and attr or false
-				end,
+				GetValue = GetValue,
 			})
 		end
 
@@ -4399,238 +4263,64 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Name = "CheckIcon",
 			})
 
-			local State = config.Default or false
+			local State = config.Default and true or false
 			Checkbox:SetAttribute("State", State)
 
 			local isChecking = false
-			local isDragCheck = false
-			local dragStartCheck = nil
-			local hasMovedCheck = false
 
-			local function UpdateCheckbox(thisCheckbox)
-				if isChecking then
-					return
+			local function GetValue()
+				return Checkbox:GetAttribute("State") == true
+			end
+
+			local function UpdateCheckbox()
+				local tweenInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local stroke = CheckboxBox:FindFirstChild("UIStroke")
+				local checked = GetValue()
+				local boxTween = TweenService:Create(CheckboxBox, tweenInfo, {
+					BackgroundColor3 = checked and Solace.AccentColor or Color3.fromRGB(90, 90, 90),
+				})
+				local iconGoal = { ImageTransparency = checked and 0 or 1 }
+				if checked then
+					iconGoal.ImageColor3 = Color3.fromRGB(255, 255, 255)
 				end
-				isChecking = true
-
-				local currentState = thisCheckbox:GetAttribute("State")
-				local thisBox = thisCheckbox:FindFirstChild("Box")
-				local thisIcon = thisBox and thisBox:FindFirstChild("CheckIcon")
-				local thisStroke = thisBox and thisBox:FindFirstChild("UIStroke")
-
-				if thisBox and thisIcon then
-					local tween = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-					if currentState then
-						local tween1 = TweenService:Create(thisBox, tween, {
-							BackgroundColor3 = Solace.AccentColor,
-						})
-						local tween2 = TweenService:Create(thisIcon, tween, {
-							ImageTransparency = 0,
-							ImageColor3 = Color3.fromRGB(255, 255, 255),
-						})
-
-						if thisStroke then
-							local tween3 = TweenService:Create(thisStroke, tween, {
-								Thickness = 0,
-							})
-							addTween(tween3)
-							tween3:Play()
-						end
-
-						addTween(tween1)
-						addTween(tween2)
-						tween1:Play()
-						tween2:Play()
-					else
-						local tween1 = TweenService:Create(thisBox, tween, {
-							BackgroundColor3 = Color3.fromRGB(90, 90, 90),
-						})
-						local tween2 = TweenService:Create(thisIcon, tween, {
-							ImageTransparency = 1,
-						})
-
-						if thisStroke then
-							local tween3 = TweenService:Create(thisStroke, tween, {
-								Thickness = 1,
-							})
-							addTween(tween3)
-							tween3:Play()
-						end
-
-						addTween(tween1)
-						addTween(tween2)
-						tween1:Play()
-						tween2:Play()
-					end
+				local iconTween = TweenService:Create(CheckIcon, tweenInfo, iconGoal)
+				if stroke then
+					local strokeTween = TweenService:Create(stroke, tweenInfo, {
+						Thickness = checked and 0 or 1,
+					})
+					addTween(strokeTween)
+					strokeTween:Play()
 				end
-
-				task.wait(0.25)
-				isChecking = false
+				addTween(boxTween)
+				addTween(iconTween)
+				boxTween:Play()
+				iconTween:Play()
 			end
 
 			local function SetValue(newState)
+				newState = newState and true or false
 				Checkbox:SetAttribute("State", newState)
-				UpdateCheckbox(Checkbox)
+				UpdateCheckbox()
 				task.spawn(function()
 					Solace.SafeCallback(config.Callback, newState)
 				end)
 			end
 
-			UpdateCheckbox(Checkbox)
+			UpdateCheckbox()
 			task.spawn(function()
 				Solace.SafeCallback(config.Callback, State)
 			end)
 
-			local function toggleCheckbox()
-				if not isChecking and not hasMovedCheck then
-					local newState = not Checkbox:GetAttribute("State")
-					SetValue(newState)
+			bindPress({ CheckboxBox, CheckIcon, Checkbox }, function()
+				if isChecking then
+					return
 				end
-			end
-
-			local activeCheckInput = nil
-
-			addConnection(CheckboxBox.InputBegan:Connect(function(input)
-				if
-					(
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseButton1
-					) and input.UserInputState == Enum.UserInputState.Begin
-				then
-					isDragCheck = true
-					dragStartCheck = input.Position
-					hasMovedCheck = false
-					activeCheckInput = input
-				end
-			end))
-
-			addConnection(CheckboxBox.InputChanged:Connect(function(input)
-				if
-					isDragCheck
-					and dragStartCheck
-					and activeCheckInput
-					and (
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseMovement
-					)
-				then
-					local delta = input.Position - dragStartCheck
-					if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-						hasMovedCheck = true
-					end
-				end
-			end))
-
-			addConnection(CheckboxBox.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.Touch
-					or input.UserInputType == Enum.UserInputType.MouseButton1
-				then
-					if isDragCheck and activeCheckInput == input then
-						isDragCheck = false
-						activeCheckInput = nil
-						if not hasMovedCheck then
-							toggleCheckbox()
-						end
-						hasMovedCheck = false
-					end
-				end
-			end))
-
-			addConnection(CheckIcon.InputBegan:Connect(function(input)
-				if
-					(
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseButton1
-					) and input.UserInputState == Enum.UserInputState.Begin
-				then
-					isDragCheck = true
-					dragStartCheck = input.Position
-					hasMovedCheck = false
-					activeCheckInput = input
-				end
-			end))
-
-			addConnection(CheckIcon.InputChanged:Connect(function(input)
-				if
-					isDragCheck
-					and dragStartCheck
-					and activeCheckInput
-					and (
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseMovement
-					)
-				then
-					local delta = input.Position - dragStartCheck
-					if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-						hasMovedCheck = true
-					end
-				end
-			end))
-
-			addConnection(CheckIcon.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.Touch
-					or input.UserInputType == Enum.UserInputType.MouseButton1
-				then
-					if isDragCheck and activeCheckInput == input then
-						isDragCheck = false
-						activeCheckInput = nil
-						if not hasMovedCheck then
-							toggleCheckbox()
-						end
-						hasMovedCheck = false
-					end
-				end
-			end))
-
-			addConnection(Checkbox.InputBegan:Connect(function(input)
-				if
-					(
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseButton1
-					) and input.UserInputState == Enum.UserInputState.Begin
-				then
-					isDragCheck = true
-					dragStartCheck = input.Position
-					hasMovedCheck = false
-					activeCheckInput = input
-				end
-			end))
-
-			addConnection(Checkbox.InputChanged:Connect(function(input)
-				if
-					isDragCheck
-					and dragStartCheck
-					and activeCheckInput
-					and (
-						input.UserInputType == Enum.UserInputType.Touch
-						or input.UserInputType == Enum.UserInputType.MouseMovement
-					)
-				then
-					local delta = input.Position - dragStartCheck
-					if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-						hasMovedCheck = true
-					end
-				end
-			end))
-
-			addConnection(Checkbox.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.Touch
-					or input.UserInputType == Enum.UserInputType.MouseButton1
-				then
-					if isDragCheck and activeCheckInput == input then
-						isDragCheck = false
-						activeCheckInput = nil
-						if not hasMovedCheck then
-							toggleCheckbox()
-						end
-						hasMovedCheck = false
-					end
-				end
-			end))
+				isChecking = true
+				SetValue(not GetValue())
+				task.delay(0.25, function()
+					isChecking = false
+				end)
+			end)
 
 			targetContainer.CanvasPosition = Vector2.zero
 
@@ -4646,19 +4336,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			table.insert(Solace.SaveableElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
-				GetValue = function()
-					local attr = Checkbox:GetAttribute("State")
-					return attr ~= nil and attr or false
-				end,
+				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
 			return createHandle(Checkbox, "Checkbox", config, {
 				SetValue = SetValue,
-				GetValue = function()
-					local attr = Checkbox:GetAttribute("State")
-					return attr ~= nil and attr or false
-				end,
+				GetValue = GetValue,
 			})
 		end
 
@@ -4791,7 +4475,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 0),
 				ZIndex = 2,
-				LayoutOrder = currentElementOrder + 1,
+				LayoutOrder = updateElementOrder(),
 				ClipsDescendants = true,
 				Visible = false,
 				Name = "DropFrame",
@@ -4840,7 +4524,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 
 			local IsOpen = false
-			local dropdownId = tabIndex .. "_" .. config.Name
+			local dropdownId = tabIndex .. "_" .. tostring(config.Name or currentElementOrder)
 
 			local function ForceClose()
 				if IsOpen then
@@ -4918,6 +4602,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end
 
+			local function FireCallback()
+				local value = IsMulti and SelectedValues or SelectedValue
+				task.spawn(function()
+					Solace.SafeCallback(config.Callback, value)
+				end)
+			end
+
 			local function UpdateSelectedText()
 				local newText = ""
 				if IsMulti then
@@ -4946,7 +4637,12 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 				if IsOpen then
 					for i, opt in ipairs(Options) do
-						local isSelected = IsMulti and table.find(SelectedValues, opt) or opt == SelectedValue
+						local isSelected
+						if IsMulti then
+							isSelected = table.find(SelectedValues, opt) ~= nil
+						else
+							isSelected = opt == SelectedValue
+						end
 
 						local OptBtn = Solace.Instance("TextButton", {
 							Parent = OptionsHolder,
@@ -5055,23 +4751,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 								end
 
 								UpdateSelectedText()
-								task.spawn(function()
-									Solace.SafeCallback(config.Callback, SelectedValues)
-								end)
+								FireCallback()
 							else
 								if opt ~= SelectedValue then
 									SelectedValue = opt
-									Selected.TextTransparency = 1
-									Selected.Text = FormatDisplayText(opt)
-									Selected.TextColor3 = Color3.fromRGB(255, 255, 255)
-
-									local displayTweenInfo =
-										TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-									local displayTween = TweenService:Create(Selected, displayTweenInfo, {
-										TextTransparency = 0,
-									})
-									addTween(displayTween)
-									displayTween:Play()
+									UpdateSelectedText()
 
 									for _, btn in ipairs(OptionsHolder:GetChildren()) do
 										if btn:IsA("TextButton") then
@@ -5113,9 +4797,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 										end
 									end
 
-									task.spawn(function()
-										Solace.SafeCallback(config.Callback, opt)
-									end)
+									FireCallback()
 								end
 							end
 						end))
@@ -5127,15 +4809,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			if #Options > 0 then
 				PopulateOptions()
-				if IsMulti then
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, SelectedValues)
-					end)
-				else
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, SelectedValue)
-					end)
-				end
+				FireCallback()
 			end
 
 			addConnection(DropdownButton.MouseButton1Click:Connect(function()
@@ -5153,18 +4827,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 				UpdateSelectedText()
 				IsOpen = false
-				UpdateDropSize()
 				PopulateOptions()
-
-				if IsMulti then
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, SelectedValues)
-					end)
-				else
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, SelectedValue)
-					end)
-				end
+				FireCallback()
 			end
 
 			local function SetValue(value)
@@ -5185,32 +4849,20 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				else
 					if table.find(Options, value) then
 						SelectedValue = value
-						Selected.TextTransparency = 1
-						Selected.Text = FormatDisplayText(value)
-						Selected.TextColor3 = Color3.fromRGB(255, 255, 255)
-
-						local displayTweenInfo = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-						local displayTween = TweenService:Create(Selected, displayTweenInfo, {
-							TextTransparency = 0,
-						})
-						addTween(displayTween)
-						displayTween:Play()
+						UpdateSelectedText()
 					end
 				end
 
 				IsOpen = false
-				UpdateDropSize()
 				PopulateOptions()
+				FireCallback()
+			end
 
+			local function GetValue()
 				if IsMulti then
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, SelectedValues)
-					end)
-				else
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, SelectedValue)
-					end)
+					return SelectedValues
 				end
+				return SelectedValue ~= nil and SelectedValue or ""
 			end
 
 			targetContainer.CanvasPosition = Vector2.zero
@@ -5227,18 +4879,21 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			table.insert(Solace.SaveableElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
-				GetValue = function()
-					local val = IsMulti and SelectedValues or SelectedValue
-					return val ~= nil and val or (IsMulti and {} or "")
-				end,
+				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
 			return createHandle(Dropdown, "Dropdown", config, {
 				SetOptions = SetOptions,
 				SetValue = SetValue,
-				GetValue = function()
-					return IsMulti and SelectedValues or SelectedValue
+				GetValue = GetValue,
+				SetVisible = function(visible)
+					if not visible then
+						ForceClose()
+					end
+				end,
+				Destroy = function()
+					DropFrame:Destroy()
 				end,
 			})
 		end
@@ -5402,48 +5057,63 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local function FormatValue(value)
 				local formattedValue
-				if Rounding <= 0 then
-					formattedValue = tostring(math.floor(value))
+				local rounding = Slider:GetAttribute("Rounding")
+				local suffix = Slider:GetAttribute("Suffix") or ""
+				if rounding <= 0 then
+					formattedValue = tostring(math.floor(value + 0.5))
 				else
-					local mult = 10 ^ Rounding
-					formattedValue = tostring(math.floor(value * mult) / mult)
+					local mult = 10 ^ rounding
+					formattedValue = tostring(math.floor(value * mult + 0.5) / mult)
 				end
 
-				if Suffix ~= "" then
-					formattedValue = formattedValue .. Suffix
+				if suffix ~= "" then
+					formattedValue = formattedValue .. suffix
 				end
 
 				return formattedValue
 			end
 
-			local function UpdateSlider(pos)
-				local barSize = SliderBar.AbsoluteSize.X
-				local relativePos = math.clamp((pos - SliderBar.AbsolutePosition.X) / barSize, 0, 1)
-
+			local function RoundValue(value)
 				local min = Slider:GetAttribute("Min")
 				local max = Slider:GetAttribute("Max")
+				local low, high = math.min(min, max), math.max(min, max)
 				local rounding = Slider:GetAttribute("Rounding")
-
-				local value = min + (max - min) * relativePos
-
+				value = math.clamp(value, low, high)
 				if rounding <= 0 then
 					value = math.floor(value + 0.5)
 				else
 					local mult = 10 ^ rounding
 					value = math.floor(value * mult + 0.5) / mult
 				end
+				return math.clamp(value, low, high)
+			end
 
+			local function ApplyValue(value, fireCallback)
+				local min = Slider:GetAttribute("Min")
+				local max = Slider:GetAttribute("Max")
 				Slider:SetAttribute("Value", value)
-
+				local relativePos = max ~= min and math.clamp((value - min) / (max - min), 0, 1) or 0
 				FillBar.Size = UDim2.new(relativePos, 0, 1, 0)
 				SliderKnob.Position = UDim2.new(relativePos, 0, 0.5, 0)
-
 				ValueLabel.Text = FormatValue(value)
 				ValueLabel.TextTransparency = 0
+				if fireCallback then
+					task.spawn(function()
+						Solace.SafeCallback(config.Callback, value)
+					end)
+				end
+			end
 
-				task.spawn(function()
-					Solace.SafeCallback(config.Callback, value)
-				end)
+			local function UpdateSlider(pos)
+				local barSize = SliderBar.AbsoluteSize.X
+				if barSize <= 0 then
+					return
+				end
+				local relativePos = math.clamp((pos - SliderBar.AbsolutePosition.X) / barSize, 0, 1)
+				local min = Slider:GetAttribute("Min")
+				local max = Slider:GetAttribute("Max")
+				local value = RoundValue(min + (max - min) * relativePos)
+				ApplyValue(value, value ~= Slider:GetAttribute("Value"))
 			end
 
 			addConnection(SliderButton.InputBegan:Connect(function(input)
@@ -5529,31 +5199,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end))
 
 			local function SetValue(newValue)
-				local min = Slider:GetAttribute("Min")
-				local max = Slider:GetAttribute("Max")
-				local rounding = Slider:GetAttribute("Rounding")
+				ApplyValue(RoundValue(tonumber(newValue) or Slider:GetAttribute("Min")), true)
+			end
 
-				newValue = math.clamp(newValue, min, max)
-
-				if rounding <= 0 then
-					newValue = math.floor(newValue + 0.5)
-				else
-					local mult = 10 ^ rounding
-					newValue = math.floor(newValue * mult + 0.5) / mult
-				end
-
-				Slider:SetAttribute("Value", newValue)
-				local relativePos = (newValue - min) / (max - min)
-
-				FillBar.Size = UDim2.new(relativePos, 0, 1, 0)
-				SliderKnob.Position = UDim2.new(relativePos, 0, 0.5, 0)
-
-				ValueLabel.Text = FormatValue(newValue)
-				ValueLabel.TextTransparency = 0
-
-				task.spawn(function()
-					Solace.SafeCallback(config.Callback, newValue)
-				end)
+			local function GetValue()
+				return Slider:GetAttribute("Value") or 0
 			end
 
 			SetValue(Value)
@@ -5571,18 +5221,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			table.insert(Solace.SaveableElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
-				GetValue = function()
-					local attr = Slider:GetAttribute("Value")
-					return attr ~= nil and attr or 0
-				end,
+				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
 			return createHandle(Slider, "Slider", config, {
 				SetValue = SetValue,
-				GetValue = function()
-					return Slider:GetAttribute("Value")
-				end,
+				GetValue = GetValue,
 				SetMin = function(min)
 					Slider:SetAttribute("Min", min)
 					SetValue(Slider:GetAttribute("Value"))
@@ -5596,9 +5241,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					SetValue(Slider:GetAttribute("Value"))
 				end,
 				SetSuffix = function(suffix)
-					Slider:SetAttribute("Suffix", suffix)
-					Suffix = suffix
-					ValueLabel.Text = FormatValue(Slider:GetAttribute("Value"))
+					Slider:SetAttribute("Suffix", tostring(suffix or ""))
+					ValueLabel.Text = FormatValue(GetValue())
 					ValueLabel.TextTransparency = 0
 				end,
 			})
@@ -5718,7 +5362,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Size = UDim2.new(1, -14 - iconOffset, 1, -6),
 				Position = UDim2.new(0, 8 + iconOffset, 0, 3),
 				FontFace = Solace.CustomFont,
-				Text = config.Default or "",
+				Text = tostring(config.Default or ""),
 				PlaceholderText = config.Placeholder or (IsNumeric and "Number here" or "Text here"),
 				PlaceholderColor3 = Color3.fromRGB(160, 160, 160),
 				TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -5774,47 +5418,33 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end
 
-			addConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
-				CheckTextBounds()
-			end))
+			local function GetInputValue()
+				if IsNumeric and TextBox.Text ~= "" then
+					return tonumber(TextBox.Text) or 0
+				end
+				return TextBox.Text
+			end
 
 			local function UpdateInput()
-				CheckTextBounds()
-				local value = TextBox.Text
-
-				if IsNumeric and value ~= "" then
-					local numValue = tonumber(value)
-					if numValue then
-						task.spawn(function()
-							Solace.SafeCallback(config.Callback, numValue)
-						end)
-					else
-						task.spawn(function()
-							Solace.SafeCallback(config.Callback, 0)
-						end)
-					end
-				else
-					task.spawn(function()
-						Solace.SafeCallback(config.Callback, value)
-					end)
-				end
+				local value = GetInputValue()
+				task.spawn(function()
+					Solace.SafeCallback(config.Callback, value)
+				end)
 			end
 
-			addConnection(TextBox.FocusLost:Connect(function(enterPressed)
-				if Finished then
-					if enterPressed then
-						UpdateInput()
-					end
-				else
+			addConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+				local before = TextBox.Text
+				CheckTextBounds()
+				if not Finished and TextBox.Text == before then
 					UpdateInput()
 				end
 			end))
 
-			if not Finished then
-				addConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+			addConnection(TextBox.FocusLost:Connect(function(enterPressed)
+				if Finished and enterPressed then
 					UpdateInput()
-				end))
-			end
+				end
+			end))
 
 			addConnection(TextBox.InputBegan:Connect(function(input)
 				if
@@ -5826,15 +5456,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end))
 
 			if not Finished then
-				task.spawn(function()
-					local value = TextBox.Text
-					if IsNumeric and value ~= "" then
-						local numValue = tonumber(value)
-						Solace.SafeCallback(config.Callback, numValue or 0)
-					else
-						Solace.SafeCallback(config.Callback, value)
-					end
-				end)
+				UpdateInput()
 			end
 
 			local function SetValue(newValue)
@@ -5847,22 +5469,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					text = string.sub(text, 1, MaxLength)
 				end
 
-				TextBox.Text = text
-
-				if not Finished then
+				if TextBox.Text == text or Finished then
+					TextBox.Text = text
 					UpdateInput()
-				end
-			end
-
-			local function GetInputValue()
-				if TextBox and TextBox.Text then
-					if IsNumeric and TextBox.Text ~= "" then
-						return tonumber(TextBox.Text) or 0
-					else
-						return TextBox.Text
-					end
 				else
-					return IsNumeric and 0 or ""
+					TextBox.Text = text
 				end
 			end
 
@@ -5981,10 +5592,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					return default.Name
 				end
 				if typeof(default) == "string" and default ~= "" then
-					local upper = default
-					if Enum.KeyCode[upper] then
-						return upper
-					end
 					local map = {
 						MB1 = "MouseButton1",
 						MB2 = "MouseButton2",
@@ -6000,10 +5607,18 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						["9"] = "Nine",
 						["0"] = "Zero",
 					}
-					if map[upper] then
-						return map[upper]
+					if map[default] then
+						return map[default]
 					end
-					return upper
+					for _, candidate in ipairs({ default, string.upper(default) }) do
+						local ok, keyCode = pcall(function()
+							return Enum.KeyCode[candidate]
+						end)
+						if ok and keyCode then
+							return keyCode.Name
+						end
+					end
+					return default
 				end
 				return "None"
 			end
@@ -6116,9 +5731,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					if keyName then
 						CurrentKey = keyName
 						StopListening()
-						task.spawn(function()
-							Solace.SafeCallback(config.Callback, CurrentKey)
-						end)
+						if not HoldMode then
+							task.spawn(function()
+								Solace.SafeCallback(config.Callback, CurrentKey)
+							end)
+						end
 						if config.ChangedCallback then
 							task.spawn(function()
 								Solace.SafeCallback(config.ChangedCallback, CurrentKey)
@@ -6777,6 +6394,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 		end
 
+		for name, fn in pairs(TabElements) do
+			TabElements[name] = selfless(TabElements, fn)
+		end
+
 		return TabElements
 	end
 
@@ -6790,7 +6411,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		if DefaultTab ~= nil and Tabs[DefaultTab] then
 			targetTabIndex = DefaultTab
 		else
-			for idx, tab in pairs(Tabs) do
+			for idx in pairs(Tabs) do
 				if targetTabIndex == nil or idx < targetTabIndex then
 					targetTabIndex = idx
 				end
@@ -6798,64 +6419,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 
 		if targetTabIndex and Tabs[targetTabIndex] then
-			local tab = Tabs[targetTabIndex]
-			if tab.Button then
-				task.spawn(function()
-					task.wait()
-					local tweenInfoSpring = TweenInfo.new(0.65, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out)
-
-					tab.Content.Visible = true
-					tab.ContainerWrapper.Position = UDim2.new(0, 12, 0, 8)
-					tab.ContainerWrapper.Visible = true
-
-					tab.Text.TextTransparency = 0
-					tab.Text.TextColor3 = Color3.fromRGB(230, 230, 230)
-
-					tab.Button.BackgroundColor3 = Solace.TabSelectedColor
-					tab.Button.BackgroundTransparency = Solace.TabSelectedTransparency
-					tab.Button.BorderSizePixel = 0
-					tab.Button.BorderColor3 = Color3.fromRGB(55, 55, 55)
-
-					local existingGradient = tab.Button:FindFirstChildOfClass("UIGradient")
-					if existingGradient then
-						existingGradient:Destroy()
-					end
-
-					local tabStroke = tab.Button:FindFirstChild("UIStroke")
-					if tabStroke then
-						tabStroke.Thickness = 0
-
-						local strokeGradient = tabStroke:FindFirstChild("UIGradient")
-						if strokeGradient then
-							strokeGradient:Destroy()
-						end
-					end
-
-					if tab.Icon then
-						tab.Icon.ImageTransparency = 0
-						tab.Icon.ImageColor3 = Color3.fromRGB(230, 230, 230)
-					end
-
-					if tab.TabHighlightBar then
-						local highlightTween = TweenService:Create(tab.TabHighlightBar, tweenInfoSpring, {
-							Size = UDim2.new(0, 4, 0, 18),
-						})
-						addTween(highlightTween)
-						highlightTween:Play()
-					end
-
-					CurrentTab = targetTabIndex
-
-					if TabScrollPositions[targetTabIndex] then
-						tab.Container.CanvasPosition = TabScrollPositions[targetTabIndex]
-					else
-						tab.Container.CanvasPosition = Vector2.zero
-						TabScrollPositions[targetTabIndex] = Vector2.zero
-					end
-
-					AnimateTabSliders(targetTabIndex)
-				end)
-			end
+			task.spawn(function()
+				task.wait()
+				Tabs[targetTabIndex].Select()
+			end)
 		end
 	end
 
@@ -6887,7 +6454,17 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Solace.Destroy()
 	end
 
+	for name, fn in pairs(SolaceLib) do
+		SolaceLib[name] = selfless(SolaceLib, fn)
+	end
+
 	return SolaceLib
 end)
+
+for name, fn in pairs(Solace) do
+	if type(fn) == "function" then
+		Solace[name] = selfless(Solace, fn)
+	end
+end
 
 return Solace
