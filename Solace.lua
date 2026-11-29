@@ -1862,13 +1862,23 @@ local function resolveKeyProviders(keyConfig)
 		entries = { entries }
 	end
 	local providers = {}
-	for _, provider in ipairs(entries) do
+	for index, provider in ipairs(entries) do
 		if type(provider) == "table" then
 			local providerType = string.lower(tostring(provider.Type or ""))
+			local resolved = nil
 			if providerType == "platoboost" then
-				table.insert(providers, createPlatoboostProvider(provider))
+				resolved = createPlatoboostProvider(provider)
+				resolved.Name = provider.Name or "Platoboost"
 			elseif type(provider.Verify) == "function" then
-				table.insert(providers, provider)
+				resolved = {
+					Verify = provider.Verify,
+					Copy = provider.Copy,
+					Name = provider.Name or (provider.Type and tostring(provider.Type)) or ("Provider " .. index),
+				}
+			end
+			if resolved then
+				resolved.URL = provider.URL
+				table.insert(providers, resolved)
 			end
 		end
 	end
@@ -1879,12 +1889,21 @@ function Solace.ValidateKeySystem(keyConfig)
 	if type(keyConfig) ~= "table" or keyConfig.Enabled == false then
 		return true
 	end
+	keyConfig = normalizeConfig(keyConfig)
 	local providers = resolveKeyProviders(keyConfig)
 	local savedFolder = keyConfig.Folder or Solace.ConfigFolder .. "/Keys"
 	safeEnsureFolder(Solace.ConfigFolder)
 	safeEnsureFolder(savedFolder)
 	local keyPath = savedFolder .. "/" .. tostring(LocalPlayer.UserId) .. ".key"
-	local function validate(key)
+	local selectedProvider = 1
+	local function activeProviders()
+		if #providers > 1 and providers[selectedProvider] then
+			return { providers[selectedProvider] }
+		end
+		return providers
+	end
+	local function validate(key, candidates)
+		candidates = candidates or providers
 		key = tostring(key or "")
 		if key == "" then
 			return false, "Enter a key to continue."
@@ -1893,9 +1912,9 @@ function Solace.ValidateKeySystem(keyConfig)
 			local ok, valid, message = pcall(keyConfig.KeyValidator, key)
 			return ok and valid == true, ok and (message or "Invalid key.") or tostring(valid)
 		end
-		if #providers > 0 then
+		if #candidates > 0 then
 			local lastMessage = "Invalid key."
-			for _, provider in ipairs(providers) do
+			for _, provider in ipairs(candidates) do
 				local ok, valid, message = pcall(provider.Verify, key)
 				if ok and valid then
 					return true, message or "Key validated."
@@ -1940,9 +1959,10 @@ function Solace.ValidateKeySystem(keyConfig)
 	if keyTitle == nil then
 		keyTitle = "Key System"
 	end
+	local hasProviderChoice = #providers > 1
 	local panel = Solace.Instance("Frame", {
 		Parent = keyGui,
-		Size = UDim2.new(0, 390, 0, 240),
+		Size = UDim2.new(0, 390, 0, hasProviderChoice and 280 or 240),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = Solace.MainFrameColor,
@@ -2006,7 +2026,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 34),
 		ZIndex = 3,
-		LayoutOrder = 3,
+		LayoutOrder = 4,
 	})
 	Solace.Instance("UICorner", {
 		Parent = inputFrame,
@@ -2068,12 +2088,12 @@ function Solace.ValidateKeySystem(keyConfig)
 			TextSize = 13,
 			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 4,
+			LayoutOrder = 5,
 		}
 	)
 	local actions = Solace.Instance(
 		"Frame",
-		{ Parent = panel, Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 5 }
+		{ Parent = panel, Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 6 }
 	)
 	local getButton = Solace.Instance(
 		"TextButton",
@@ -2110,6 +2130,64 @@ function Solace.ValidateKeySystem(keyConfig)
 	Solace.Instance("UICorner", { Parent = submit, CornerRadius = UDim.new(0, 7) })
 	local accepted = false
 	local validating = false
+	if hasProviderChoice then
+		local providerBar = Solace.Instance("Frame", {
+			Parent = panel,
+			Size = UDim2.new(1, 0, 0, 30),
+			BackgroundTransparency = 1,
+			LayoutOrder = 3,
+		})
+		Solace.Instance("UIListLayout", {
+			Parent = providerBar,
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		})
+		local providerButtons = {}
+		local providerCount = #providers
+		local gap = 8 * (providerCount - 1) / providerCount
+		local function refreshProviderButtons(animate)
+			for index, button in ipairs(providerButtons) do
+				local selected = index == selectedProvider
+				local goal = {
+					BackgroundColor3 = selected and Solace.AccentColor or Solace.FrameColor,
+					BackgroundTransparency = selected and 0.14 or 0.45,
+					TextColor3 = selected and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(185, 185, 185),
+				}
+				if animate then
+					TweenService:Create(button, TweenInfo.new(0.18, Enum.EasingStyle.Quad), goal):Play()
+				else
+					for property, value in pairs(goal) do
+						button[property] = value
+					end
+				end
+			end
+		end
+		for index, provider in ipairs(providers) do
+			local button = Solace.Instance("TextButton", {
+				Parent = providerBar,
+				Size = UDim2.new(1 / providerCount, -gap, 1, 0),
+				BorderSizePixel = 0,
+				FontFace = Solace.CustomFont,
+				Text = tostring(provider.Name),
+				TextSize = 13,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				AutoButtonColor = false,
+				LayoutOrder = index,
+			})
+			Solace.Instance("UICorner", { Parent = button, CornerRadius = UDim.new(0, 7) })
+			providerButtons[index] = button
+			addConnection(button.MouseButton1Click:Connect(function()
+				if validating or selectedProvider == index then
+					return
+				end
+				selectedProvider = index
+				status.Text = ""
+				refreshProviderButtons(true)
+			end))
+		end
+		refreshProviderButtons(false)
+	end
 	local isDraggingKey = false
 	local dragStartKey = nil
 	local startPosKey = nil
@@ -2154,7 +2232,8 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 	end))
 	addConnection(getButton.MouseButton1Click:Connect(function()
-		for _, provider in ipairs(providers) do
+		local candidates = activeProviders()
+		for _, provider in ipairs(candidates) do
 			if provider.Copy then
 				local ok, result = pcall(provider.Copy)
 				if ok and result then
@@ -2164,8 +2243,9 @@ function Solace.ValidateKeySystem(keyConfig)
 				end
 			end
 		end
-		if keyConfig.URL and setclipboard then
-			pcall(setclipboard, keyConfig.URL)
+		local fallbackURL = (hasProviderChoice and candidates[1] and candidates[1].URL) or keyConfig.URL
+		if fallbackURL and setclipboard then
+			pcall(setclipboard, fallbackURL)
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
 			status.Text = "Key link copied to clipboard."
 		else
@@ -2179,7 +2259,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		validating = true
 		status.TextColor3 = Color3.fromRGB(185, 185, 185)
 		status.Text = "Validating..."
-		local valid, message = validate(input.Text)
+		local valid, message = validate(input.Text, activeProviders())
 		if valid then
 			accepted = true
 			if keyConfig.SaveKey then
