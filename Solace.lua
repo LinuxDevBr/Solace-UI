@@ -1988,7 +1988,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 32),
 		ZIndex = 3,
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 	})
 	Solace.Instance("UICorner", {
 		Parent = inputFrame,
@@ -2048,11 +2048,11 @@ function Solace.ValidateKeySystem(keyConfig)
 		TextSize = 13,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 5,
+		LayoutOrder = 6,
 	})
 	local actions = Solace.Instance(
 		"Frame",
-		{ Parent = panel, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 6 }
+		{ Parent = panel, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 7 }
 	)
 	local getButton = Solace.Instance("TextButton", {
 		Parent = actions,
@@ -2134,34 +2134,29 @@ function Solace.ValidateKeySystem(keyConfig)
 
 		local rowHeight = 28
 		local visibleRows = math.min(#providers, 4)
-		local listHeight = visibleRows * rowHeight + (visibleRows - 1) * 2 + 6
+		local listHeight = visibleRows * rowHeight + (visibleRows - 1) * 2 + 10
+		local panelHeight = panel.Size.Y.Offset
 		local list = Solace.Instance("ScrollingFrame", {
-			Parent = selector,
+			Parent = panel,
 			Size = UDim2.new(1, 0, 0, 0),
-			Position = UDim2.new(0, 0, 1, 4),
-			BackgroundColor3 = Solace.MainFrameColor,
+			BackgroundColor3 = Solace.FrameColor,
+			BackgroundTransparency = 0.55,
 			BorderSizePixel = 0,
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollBarThickness = #providers > visibleRows and 2 or 0,
-			ScrollBarImageColor3 = Color3.fromRGB(120, 120, 120),
+			ScrollBarThickness = 0,
 			ClipsDescendants = true,
 			Visible = false,
-			ZIndex = 20,
+			LayoutOrder = 4,
+			ZIndex = 3,
 		})
-		Solace.Instance("UICorner", { Parent = list, CornerRadius = UDim.new(0, 8) })
-		Solace.Instance("UIStroke", {
-			Parent = list,
-			Color = Solace.FrameColor,
-			Thickness = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		})
+		Solace.Instance("UICorner", { Parent = list, CornerRadius = UDim.new(0, 9) })
 		Solace.Instance("UIPadding", {
 			Parent = list,
-			PaddingTop = UDim.new(0, 3),
-			PaddingBottom = UDim.new(0, 3),
-			PaddingLeft = UDim.new(0, 3),
-			PaddingRight = UDim.new(0, 3),
+			PaddingTop = UDim.new(0, 5),
+			PaddingBottom = UDim.new(0, 5),
+			PaddingLeft = UDim.new(0, 5),
+			PaddingRight = UDim.new(0, 5),
 		})
 		Solace.Instance("UIListLayout", {
 			Parent = list,
@@ -2171,7 +2166,7 @@ function Solace.ValidateKeySystem(keyConfig)
 
 		local rows = {}
 		local isListOpen = false
-		local tweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local tweenInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 		local function setListOpen(open)
 			isListOpen = open
@@ -2179,6 +2174,9 @@ function Solace.ValidateKeySystem(keyConfig)
 			if open then
 				list.Visible = true
 			end
+			TweenService:Create(panel, tweenInfo, {
+				Size = UDim2.new(0, panel.Size.X.Offset, 0, open and panelHeight + listHeight + 8 or panelHeight),
+			}):Play()
 			local sizeTween = TweenService:Create(list, tweenInfo, {
 				Size = UDim2.new(1, 0, 0, open and listHeight or 0),
 			})
@@ -2201,9 +2199,9 @@ function Solace.ValidateKeySystem(keyConfig)
 			selectorText.Text = tostring(provider.Name)
 			for index, row in ipairs(rows) do
 				local selected = index == selectedProvider
-				TweenService:Create(row.Bar, tweenInfo, { Size = UDim2.new(0, selected and 3 or 0, 0, 16) }):Play()
+				TweenService:Create(row.Bar, tweenInfo, { Size = UDim2.new(0, selected and 4 or 0, 0, 20) }):Play()
 				TweenService:Create(row.Label, tweenInfo, {
-					TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(170, 170, 170),
+					TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
 				}):Play()
 			end
 		end
@@ -2213,24 +2211,23 @@ function Solace.ValidateKeySystem(keyConfig)
 			local row = Solace.Instance("TextButton", {
 				Parent = list,
 				Size = UDim2.new(1, 0, 0, rowHeight),
-				BackgroundColor3 = Solace.FrameColor,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = index,
-				ZIndex = 21,
+				ZIndex = 4,
 			})
-			Solace.Instance("UICorner", { Parent = row, CornerRadius = UDim.new(0, 6) })
+			Solace.Instance("UICorner", { Parent = row, CornerRadius = UDim.new(0, 9) })
 			local bar = Solace.Instance("Frame", {
 				Parent = row,
-				Size = UDim2.new(0, 0, 0, 16),
-				Position = UDim2.new(0, 0, 0.5, -8),
+				Size = UDim2.new(0, 0, 0, 20),
+				Position = UDim2.new(0, 0, 0.5, -10),
 				BackgroundColor3 = Solace.AccentColor,
 				BorderSizePixel = 0,
-				ZIndex = 22,
+				ZIndex = 5,
 			})
-			Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(1, 0) })
+			Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 9) })
 			if icon then
 				Solace.Instance("ImageLabel", {
 					Parent = row,
@@ -2239,7 +2236,7 @@ function Solace.ValidateKeySystem(keyConfig)
 					BackgroundTransparency = 1,
 					Image = icon,
 					ScaleType = Enum.ScaleType.Fit,
-					ZIndex = 22,
+					ZIndex = 5,
 				})
 			end
 			local label = Solace.Instance("TextLabel", {
@@ -2249,19 +2246,13 @@ function Solace.ValidateKeySystem(keyConfig)
 				BackgroundTransparency = 1,
 				FontFace = Solace.CustomFont,
 				Text = tostring(provider.Name),
-				TextColor3 = Color3.fromRGB(170, 170, 170),
-				TextSize = 13,
+				TextColor3 = Color3.fromRGB(140, 140, 140),
+				TextSize = 14,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 22,
+				ZIndex = 5,
 			})
 			rows[index] = { Bar = bar, Label = label }
-			addConnection(row.MouseEnter:Connect(function()
-				TweenService:Create(row, tweenInfo, { BackgroundTransparency = 0.6 }):Play()
-			end))
-			addConnection(row.MouseLeave:Connect(function()
-				TweenService:Create(row, tweenInfo, { BackgroundTransparency = 1 }):Play()
-			end))
 			addConnection(row.MouseButton1Click:Connect(function()
 				if validating then
 					return
