@@ -30,7 +30,6 @@ local isfolder = isfolder or getgenv().isfolder
 local makefolder = makefolder or getgenv().makefolder
 local delfile = delfile or getgenv().delfile
 local listfiles = listfiles or getgenv().listfiles
-local isfile = isfile or getgenv().isfile
 local getcustomasset = getcustomasset or getsynasset or getgenv().getcustomasset
 
 local function safeEnsureFolder(folder)
@@ -1091,6 +1090,11 @@ end
 
 local remoteImages = {}
 
+local function isImageData(data)
+	return type(data) == "string"
+		and (string.sub(data, 1, 8) == "\137PNG\r\n\26\n" or string.sub(data, 1, 3) == "\255\216\255")
+end
+
 local function resolveRemoteImage(url)
 	if remoteImages[url] then
 		return remoteImages[url]
@@ -1101,13 +1105,14 @@ local function resolveRemoteImage(url)
 	local folder = Solace.ConfigFolder .. "/Icons"
 	safeEnsureFolder(Solace.ConfigFolder)
 	safeEnsureFolder(folder)
-	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), 1, 80)
+	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
 	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
 	local path = folder .. "/" .. fileName .. extension
-	local exists = isfile and select(2, pcall(isfile, path)) == true
-	if not exists then
-		local ok, data = pcall(game.HttpGet, game, url)
-		if not ok or type(data) ~= "string" or data == "" or not safeWriteFile(path, data) then
+	if not isImageData(safeReadFile(path)) then
+		local ok, data = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if not ok or not isImageData(data) or not safeWriteFile(path, data) then
 			return nil
 		end
 	end
