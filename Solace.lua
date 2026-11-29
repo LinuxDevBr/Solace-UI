@@ -1955,6 +1955,53 @@ local function resolveKeyProviders(keyConfig)
 	return providers
 end
 
+local function createSpringMotor(initialValue, onStep)
+	local motor = { Value = initialValue, Velocity = 0 }
+	local target = initialValue
+	local frequency = 4
+	local connection = nil
+
+	local function stop()
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+	end
+
+	function motor.SetGoal(goal, goalFrequency)
+		target = goal
+		frequency = goalFrequency or 4
+		if connection then
+			return
+		end
+		connection = addConnection(RunService.RenderStepped:Connect(function(deltaTime)
+			local angular = frequency * 2 * math.pi
+			local offset = motor.Value - target
+			local decay = math.exp(-angular * deltaTime)
+			local position = (offset * (1 + angular * deltaTime) + motor.Velocity * deltaTime) * decay + target
+			local velocity = (motor.Velocity * (1 - angular * deltaTime) - offset * (angular * angular * deltaTime))
+				* decay
+			local complete = math.abs(velocity) < 0.001 and math.abs(position - target) < 0.001
+			motor.Value = complete and target or position
+			motor.Velocity = velocity
+			onStep(motor.Value)
+			if complete then
+				stop()
+			end
+		end))
+	end
+
+	function motor.SetInstant(value)
+		stop()
+		target = value
+		motor.Value = value
+		motor.Velocity = 0
+		onStep(value)
+	end
+
+	return motor
+end
+
 local function playOpenAnimation(frame, targetTransparency)
 	local finalSize = frame.Size
 	local clipsDescendants = frame.ClipsDescendants
@@ -3119,6 +3166,30 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		PaddingTop = UDim.new(0, 8),
 	})
 
+	local TabSelectorFrame = Solace.Instance("Frame", {
+		Parent = TabsBar,
+		BackgroundTransparency = 1,
+		Position = TabHolder.Position,
+		Size = TabHolder.Size,
+		ClipsDescendants = true,
+		ZIndex = 3,
+	})
+
+	local TabSelector = Solace.Instance("Frame", {
+		Parent = TabSelectorFrame,
+		BackgroundColor3 = Solace.AccentColor,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.new(0, 4, 0, 0),
+		Position = UDim2.new(0, 4, 0, 16),
+		ZIndex = 3,
+	})
+
+	Solace.Instance("UICorner", {
+		Parent = TabSelector,
+		CornerRadius = UDim.new(0, 2),
+	})
+
 	local SearchFrame = Solace.Instance("Frame", {
 		Parent = TabsBar,
 		BackgroundColor3 = Solace.FrameColor,
@@ -3189,6 +3260,45 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local DefaultTab = nil
 	local TabScrollPositions = {}
 	local DropdownScrollPositions = {}
+
+	local function GetCurrentTabPos()
+		local tab = CurrentTab and Tabs[CurrentTab]
+		if not tab then
+			return 0
+		end
+		return (tab.Button.AbsolutePosition.Y - TabSelectorFrame.AbsolutePosition.Y) / MainUIScale.Scale
+	end
+
+	local SelectorSizeMotor = createSpringMotor(0, function(value)
+		TabSelector.Size = UDim2.new(0, 4, 0, value)
+	end)
+
+	local LastSelectorValue = 0
+	local LastSelectorTime = 0
+	local SelectorPosMotor = createSpringMotor(0, function(value)
+		local tab = CurrentTab and Tabs[CurrentTab]
+		local x = 4
+		if tab then
+			x = (tab.Button.AbsolutePosition.X - TabSelectorFrame.AbsolutePosition.X) / MainUIScale.Scale + 4
+		end
+		TabSelector.Position = UDim2.new(0, x, 0, value + 16)
+		local now = tick()
+		local deltaTime = now - LastSelectorTime
+		if LastSelectorValue ~= nil then
+			SelectorSizeMotor.SetGoal((math.abs(value - LastSelectorValue) / (deltaTime * 60)) + 16)
+			LastSelectorValue = value
+		end
+		LastSelectorTime = now
+	end)
+
+	local function SnapSelector()
+		LastSelectorValue = GetCurrentTabPos() + 16
+		LastSelectorTime = 0
+		SelectorPosMotor.SetInstant(GetCurrentTabPos())
+	end
+
+	addConnection(TabHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(SnapSelector))
+	addConnection(MainUIScale:GetPropertyChangedSignal("Scale"):Connect(SnapSelector))
 
 	local function ApplyTabSearch(query)
 		if not CurrentTab or not Tabs[CurrentTab] then
@@ -3366,22 +3476,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Transparency = 0.5,
 		})
 
-		local TabHighlightBar = Solace.Instance("Frame", {
-			Parent = TabBtn,
-			BackgroundColor3 = Solace.AccentColor,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			Size = UDim2.new(0, 0, 0, 18),
-			Position = UDim2.new(0, 4, 0.5, -9),
-			ZIndex = 3,
-			Visible = true,
-		})
-
-		Solace.Instance("UICorner", {
-			Parent = TabHighlightBar,
-			CornerRadius = UDim.new(0, 9),
-		})
-
 		local TabIcon
 		if config.Icon then
 			local resolvedIcon = resolveIcon(config.Icon)
@@ -3480,7 +3574,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end
 
 			local tweenInfoShrink = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			local tweenInfoSpring = TweenInfo.new(0.65, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out)
 			local tabSlideInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 			local slideDirection = (CurrentTab and tabIndex < CurrentTab) and -1 or 1
 			local hadPreviousTab = CurrentTab ~= nil and Tabs[CurrentTab] ~= nil
@@ -3545,14 +3638,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					addTween(tween)
 					tween:Play()
 				end
-
-				if oldTab.TabHighlightBar then
-					local tween = TweenService:Create(oldTab.TabHighlightBar, tweenInfoShrink, {
-						Size = UDim2.new(0, 0, 0, 18),
-					})
-					addTween(tween)
-					tween:Play()
-				end
 			end
 
 			TabContent.Visible = true
@@ -3610,15 +3695,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				TabIcon.ImageColor3 = Color3.fromRGB(230, 230, 230)
 			end
 
-			do
-				local tween2 = TweenService:Create(TabHighlightBar, tweenInfoSpring, {
-					Size = UDim2.new(0, 4, 0, 18),
-				})
-				addTween(tween2)
-				tween2:Play()
-			end
-
 			CurrentTab = tabIndex
+			SelectorPosMotor.SetGoal(GetCurrentTabPos(), 6)
 
 			if TabScrollPositions[tabIndex] then
 				Container.CanvasPosition = TabScrollPositions[tabIndex]
@@ -3679,7 +3757,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Container = Container,
 			ContainerListLayout = ContainerListLayout,
 			ElementOrder = 0,
-			TabHighlightBar = TabHighlightBar,
 			Select = SelectTab,
 		}
 
