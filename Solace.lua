@@ -1942,7 +1942,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	end
 	local panel = Solace.Instance("Frame", {
 		Parent = keyGui,
-		Size = UDim2.new(0, 420, 0, 240),
+		Size = UDim2.new(0, 390, 0, 240),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = Solace.MainFrameColor,
