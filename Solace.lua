@@ -3648,7 +3648,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		local ContainerListLayout = Solace.Instance("UIListLayout", {
 			Parent = Container,
-			Padding = UDim.new(0, 4),
+			Padding = UDim.new(0, 2),
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			VerticalAlignment = Enum.VerticalAlignment.Top,
 			SortOrder = Enum.SortOrder.LayoutOrder,
