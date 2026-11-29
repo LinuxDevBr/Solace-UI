@@ -1217,6 +1217,28 @@ function Solace.SetFont(fontConfig)
 		if typeof(value) == "Font" then
 			return value
 		elseif type(value) == "string" then
+			if string.find(value, "^rbxassetid://") or string.find(value, "^rbxasset://") then
+				local ok, result = pcall(Font.new, value, weight)
+				return ok and result or nil
+			end
+			for _, suffix in ipairs({
+				"ExtraLight",
+				"SemiBold",
+				"ExtraBold",
+				"Regular",
+				"Medium",
+				"Light",
+				"Heavy",
+				"Thin",
+				"Bold",
+			}) do
+				local family = string.match(value, "^(.+)" .. suffix .. "$")
+				if family then
+					value = family
+					weight = Enum.FontWeight[suffix]
+					break
+				end
+			end
 			local ok, result = pcall(Font.fromName, value, weight)
 			if ok then
 				return result
