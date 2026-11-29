@@ -1152,10 +1152,10 @@ Solace.CurrentActiveSlider = nil
 Solace.ActiveNotifications = {}
 Solace.NotificationCounter = 0
 
-Solace.FrameTransparency = 0.62
+Solace.FrameTransparency = 0.58
 Solace.FrameColor = Color3.fromRGB(42, 42, 42)
 Solace.TabSelectedColor = Color3.fromRGB(42, 42, 42)
-Solace.TabSelectedTransparency = 0.62
+Solace.TabSelectedTransparency = 0.58
 Solace.MainFrameColor = Color3.fromRGB(24, 24, 24)
 Solace.AccentColor = Color3.fromRGB(0, 120, 212)
 Solace.UITransparency = 0.1
