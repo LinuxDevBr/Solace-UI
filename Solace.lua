@@ -2189,7 +2189,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		BorderSizePixel = 0,
 		Active = true,
 	})
-	Solace.Instance("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 10) })
+	Solace.Instance("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 16) })
 	Solace.Instance("UIPadding", {
 		Parent = panel,
 		PaddingTop = UDim.new(0, 16),
@@ -2902,7 +2902,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	Solace.Instance("UICorner", {
 		Parent = Main,
-		CornerRadius = UDim.new(0, 9),
+		CornerRadius = UDim.new(0, 16),
 	})
 
 	local MainUIScale = Solace.Instance("UIScale", {
@@ -2925,7 +2925,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		})
 		Solace.Instance("UICorner", {
 			Parent = Solace.BackgroundImage,
-			CornerRadius = UDim.new(0, 12),
+			CornerRadius = UDim.new(0, 16),
 		})
 	end
 
@@ -3036,7 +3036,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	Solace.Instance("UICorner", {
 		Parent = TopBar,
-		CornerRadius = UDim.new(0, 9),
+		CornerRadius = UDim.new(0, 16),
 	})
 
 	setupDragHandlers(TopBar)
@@ -3154,7 +3154,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	Solace.Instance("UICorner", {
 		Parent = ProfileFrame,
-		CornerRadius = UDim.new(0, 10),
+		CornerRadius = UDim.new(0, 16),
 	})
 
 	local ProfileImage = Solace.Instance("ImageLabel", {
@@ -3233,7 +3233,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	Solace.Instance("UIListLayout", {
 		Parent = TabHolder,
-		Padding = UDim.new(0, 2),
+		Padding = UDim.new(0, 5),
 		HorizontalAlignment = Enum.HorizontalAlignment.Left,
 		VerticalAlignment = Enum.VerticalAlignment.Top,
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -3261,7 +3261,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Size = UDim2.new(0, 4, 0, 0),
-		Position = UDim2.new(0, 4, 0, 16),
+		Position = UDim2.new(0, 4, 0, 18),
 		ZIndex = 3,
 	})
 
@@ -3361,7 +3361,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		if tab then
 			x = (tab.Button.AbsolutePosition.X - TabSelectorFrame.AbsolutePosition.X) / MainUIScale.Scale + 4
 		end
-		TabSelector.Position = UDim2.new(0, x, 0, value + 16)
+		TabSelector.Position = UDim2.new(0, x, 0, value + 18)
 		local now = tick()
 		local deltaTime = now - LastSelectorTime
 		if LastSelectorValue ~= nil then
@@ -3533,7 +3533,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			BackgroundTransparency = 1,
 			BorderColor3 = Color3.fromRGB(55, 55, 55),
 			BorderSizePixel = 0,
-			Size = UDim2.new(1, 8, 0, 32),
+			Size = UDim2.new(1, 8, 0, 36),
 			Position = UDim2.new(0, -4, 0, 0),
 			FontFace = Solace.CustomFont,
 			Text = "",
@@ -3546,7 +3546,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		Solace.Instance("UICorner", {
 			Parent = TabBtn,
-			CornerRadius = UDim.new(0, 8),
+			CornerRadius = UDim.new(0, 9),
 		})
 
 		Solace.Instance("UIStroke", {
@@ -3563,8 +3563,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				TabIcon = Solace.Instance("ImageLabel", {
 					Parent = TabBtn,
 					BackgroundTransparency = 1,
-					Size = UDim2.new(0, 18, 0, 18),
-					Position = UDim2.new(0, 14, 0.5, -9),
+					Size = UDim2.new(0, 16, 0, 16),
+					Position = UDim2.new(0, 14, 0.5, -8),
 					Image = resolvedIcon,
 					ImageColor3 = Color3.fromRGB(180, 180, 180),
 					ImageTransparency = 0.35,
@@ -3573,7 +3573,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end
 		end
 
-		local textOffset = TabIcon and 37 or 20
+		local textOffset = TabIcon and 39 or 20
 
 		local TabText = Solace.Instance("TextLabel", {
 			Parent = TabBtn,
@@ -3583,7 +3583,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			FontFace = Solace.CustomFont,
 			Text = tostring(config.Name or ""),
 			TextColor3 = Color3.fromRGB(130, 130, 130),
-			TextSize = 14,
+			TextSize = 15,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 2,
 		})
@@ -3626,7 +3626,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		local ContainerListLayout = Solace.Instance("UIListLayout", {
 			Parent = Container,
-			Padding = UDim.new(0, 3),
+			Padding = UDim.new(0, 6),
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			VerticalAlignment = Enum.VerticalAlignment.Top,
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -3881,7 +3881,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = BtnFrame,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			local Btn = Solace.Instance("TextButton", {
@@ -4230,7 +4230,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = Toggle,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			Solace.Instance("TextLabel", {
@@ -4405,7 +4405,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = Checkbox,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			Solace.Instance("TextLabel", {
@@ -4577,7 +4577,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = Dropdown,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			local DropdownButton = Solace.Instance("TextButton", {
@@ -4699,7 +4699,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = DropFrame,
-				CornerRadius = UDim.new(0, 9),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			local OptionsHolder = Solace.Instance("ScrollingFrame", {
@@ -5052,7 +5052,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = Slider,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			Solace.Instance("TextLabel", {
@@ -5403,7 +5403,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = Input,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			Solace.Instance("TextLabel", {
@@ -5657,7 +5657,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = KeybindFrame,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			Solace.Instance("TextLabel", {
@@ -6020,7 +6020,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = PickerFrame,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			Solace.Instance("TextLabel", {
@@ -6151,7 +6151,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					AutoButtonColor = false,
 					ZIndex = 200,
 				})
-				Solace.Instance("UICorner", { Parent = Overlay, CornerRadius = UDim.new(0, 9) })
+				Solace.Instance("UICorner", { Parent = Overlay, CornerRadius = UDim.new(0, 16) })
 
 				local Dialog = Solace.Instance("Frame", {
 					Parent = Overlay,
@@ -6164,7 +6164,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Active = true,
 					ZIndex = 201,
 				})
-				Solace.Instance("UICorner", { Parent = Dialog, CornerRadius = UDim.new(0, 10) })
+				Solace.Instance("UICorner", { Parent = Dialog, CornerRadius = UDim.new(0, 16) })
 
 				local Content = Solace.Instance("Frame", {
 					Parent = Dialog,
@@ -6611,7 +6611,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = LabelFrame,
-				CornerRadius = UDim.new(0, 10),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			local iconOffset = 0
@@ -6785,7 +6785,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = ParagraphFrame,
-				CornerRadius = UDim.new(0, 9),
+				CornerRadius = UDim.new(0, 16),
 			})
 
 			local TitleLabel = Solace.Instance("TextLabel", {
