@@ -2036,7 +2036,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = Solace.MainFrameColor,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = Solace.UITransparency,
 		BorderSizePixel = 0,
 		Active = true,
 	})
@@ -2080,7 +2080,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	local inputFrame = Solace.Instance("Frame", {
 		Parent = panel,
 		BackgroundColor3 = Solace.FrameColor,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 32),
 		ZIndex = 3,
@@ -2191,7 +2191,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			Parent = panel,
 			Size = UDim2.new(1, 0, 0, 32),
 			BackgroundColor3 = Solace.FrameColor,
-			BackgroundTransparency = 0.45,
+			BackgroundTransparency = 0.55,
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
@@ -2228,76 +2228,46 @@ function Solace.ValidateKeySystem(keyConfig)
 			ZIndex = 4,
 		})
 
-		local drawerWidth = 180
-		local rowHeight = 34
-		local drawer = Solace.Instance("Frame", {
-			Parent = panel,
-			Position = UDim2.new(1, 8, 0, 0),
-			Size = UDim2.new(0, 0, 1, 0),
-			BackgroundColor3 = Solace.MainFrameColor,
-			BackgroundTransparency = panel.BackgroundTransparency,
-			BorderSizePixel = 0,
-			ClipsDescendants = true,
-			Visible = false,
-			Active = true,
-			ZIndex = 3,
-		})
-		Solace.Instance("UICorner", { Parent = drawer, CornerRadius = UDim.new(0, 10) })
+		local rowHeight = 32
 		local list = Solace.Instance("ScrollingFrame", {
-			Parent = drawer,
-			Size = UDim2.new(0, drawerWidth, 1, 0),
+			Parent = panel,
+			Size = UDim2.new(1, 0, 0, 112),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollBarThickness = 0,
+			Visible = false,
+			LayoutOrder = 4,
 			ZIndex = 3,
-		})
-		Solace.Instance("UIPadding", {
-			Parent = list,
-			PaddingTop = UDim.new(0, 12),
-			PaddingBottom = UDim.new(0, 12),
-			PaddingLeft = UDim.new(0, 10),
-			PaddingRight = UDim.new(0, 10),
 		})
 		Solace.Instance("UIListLayout", {
 			Parent = list,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder,
-		})
-		Solace.Instance("TextLabel", {
-			Parent = list,
-			Size = UDim2.new(1, 0, 0, 20),
-			BackgroundTransparency = 1,
-			FontFace = Solace.CustomFontBold,
-			Text = "Providers",
-			TextColor3 = Color3.fromRGB(255, 255, 255),
-			TextSize = 15,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = 0,
-			ZIndex = 4,
 		})
 
 		local rows = {}
 		local isListOpen = false
-		local tweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local tweenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 		local function setListOpen(open)
 			isListOpen = open
-			TweenService:Create(selectorArrow, tweenInfo, { Rotation = open and 180 or 0 }):Play()
+			TweenService:Create(selectorArrow, tweenInfo, { Rotation = open and 90 or 0 }):Play()
+			inputFrame.Visible = not open
+			status.Visible = not open
+			actions.Visible = not open
+			list.Visible = open
 			if open then
-				drawer.Visible = true
-			end
-			local drawerTween = TweenService:Create(drawer, tweenInfo, {
-				Size = UDim2.new(0, open and drawerWidth or 0, 1, 0),
-			})
-			drawerTween:Play()
-			if not open then
-				drawerTween.Completed:Once(function()
-					if not isListOpen then
-						drawer.Visible = false
-					end
-				end)
+				list.CanvasPosition = Vector2.zero
+				for index, row in ipairs(rows) do
+					row.Label.TextTransparency = 1
+					TweenService:Create(
+						row.Label,
+						TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, index * 0.03),
+						{ TextTransparency = 0 }
+					):Play()
+				end
 			end
 		end
 
@@ -2312,7 +2282,7 @@ function Solace.ValidateKeySystem(keyConfig)
 				local selected = index == selectedProvider
 				TweenService:Create(row.Button, tweenInfo, {
 					BackgroundColor3 = selected and Solace.AccentColor or Solace.FrameColor,
-					BackgroundTransparency = selected and 0.14 or 0.45,
+					BackgroundTransparency = selected and 0.14 or 0.55,
 				}):Play()
 				TweenService:Create(row.Label, tweenInfo, {
 					TextColor3 = selected and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(185, 185, 185),
@@ -2326,7 +2296,7 @@ function Solace.ValidateKeySystem(keyConfig)
 				Parent = list,
 				Size = UDim2.new(1, 0, 0, rowHeight),
 				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = 0.45,
+				BackgroundTransparency = 0.55,
 				BorderSizePixel = 0,
 				Text = "",
 				AutoButtonColor = false,
@@ -2378,14 +2348,6 @@ function Solace.ValidateKeySystem(keyConfig)
 			end
 			setListOpen(not isListOpen)
 		end))
-		for _, closer in ipairs({ input.Focused, getButton.MouseButton1Click, submit.MouseButton1Click }) do
-			addConnection(closer:Connect(function()
-				if isListOpen then
-					setListOpen(false)
-				end
-			end))
-		end
-
 		refreshProviders()
 	end
 
