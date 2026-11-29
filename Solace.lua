@@ -1,6 +1,7 @@
 local interfaceName = "IsRunning"
-if getgenv()[interfaceName] then
-	return
+local previousInstance = getgenv().SolaceInstance
+if type(previousInstance) == "table" and type(previousInstance.Destroy) == "function" then
+	pcall(previousInstance.Destroy)
 end
 
 getgenv()[interfaceName] = true
@@ -2010,27 +2011,33 @@ local function createSelectorBar(parent, x, selected, zIndex)
 	local bar = Solace.Instance("Frame", {
 		Parent = parent,
 		BackgroundColor3 = Solace.AccentColor,
-		BackgroundTransparency = selected and 0 or 1,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, x, 0.5, 0),
-		Size = UDim2.new(0, 4, 0, selected and 14 or 6),
+		Size = UDim2.new(0, 4, 0, 6),
 		ZIndex = zIndex,
 	})
 	Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 2) })
-	local sizeMotor = createSpringMotor(selected and 14 or 6, function(value)
+	local sizeMotor = createSpringMotor(6, function(value)
 		bar.Size = UDim2.new(0, 4, 0, value)
 	end)
-	local transparencyMotor = createSpringMotor(selected and 0 or 1, function(value)
+	local transparencyMotor = createSpringMotor(1, function(value)
 		bar.BackgroundTransparency = value
 	end)
-	return {
-		Instance = bar,
-		Set = function(isSelected)
-			sizeMotor.SetGoal(isSelected and 14 or 6, 6)
-			transparencyMotor.SetGoal(isSelected and 0 or 1, 8)
-		end,
-	}
+	local selectorBar = { Instance = bar }
+	function selectorBar.Set(isSelected)
+		sizeMotor.SetGoal(isSelected and 14 or 6, 6)
+		transparencyMotor.SetGoal(isSelected and 0 or 1, 8)
+	end
+	function selectorBar.Reset()
+		sizeMotor.SetInstant(6)
+		transparencyMotor.SetInstant(1)
+	end
+	if selected then
+		selectorBar.Set(true)
+	end
+	return selectorBar
 end
 
 local function playOpenAnimation(frame, targetTransparency)
@@ -2367,6 +2374,8 @@ function Solace.ValidateKeySystem(keyConfig)
 			if open then
 				list.CanvasPosition = Vector2.zero
 				for index, row in ipairs(rows) do
+					row.Bar.Reset()
+					row.Bar.Set(index == selectedProvider)
 					row.Label.TextTransparency = 1
 					TweenService:Create(
 						row.Label,
@@ -2441,7 +2450,11 @@ function Solace.ValidateKeySystem(keyConfig)
 					status.Text = ""
 					refreshProviders()
 				end
-				setListOpen(false)
+				task.delay(0.3, function()
+					if isListOpen then
+						setListOpen(false)
+					end
+				end)
 			end))
 		end
 
@@ -2716,6 +2729,9 @@ function Solace.Destroy()
 	end
 	isDestroyed = true
 	getgenv()[interfaceName] = nil
+	if getgenv().SolaceInstance == Solace then
+		getgenv().SolaceInstance = nil
+	end
 
 	Solace.SaveResizeSettings()
 	Solace.SaveUIScaleSettings()
@@ -6438,5 +6454,7 @@ for name, fn in pairs(Solace) do
 		Solace[name] = selfless(Solace, fn)
 	end
 end
+
+getgenv().SolaceInstance = Solace
 
 return Solace
