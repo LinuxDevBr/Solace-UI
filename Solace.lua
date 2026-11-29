@@ -1965,12 +1965,12 @@ local function playOpenAnimation(frame, targetTransparency)
 
 	local sizeTween = TweenService:Create(
 		frame,
-		TweenInfo.new(0.8, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		TweenInfo.new(1.1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 		{ Size = finalSize }
 	)
 	local backgroundTween = TweenService:Create(
 		frame,
-		TweenInfo.new(0.4, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+		TweenInfo.new(0.6, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
 		{ BackgroundTransparency = targetTransparency }
 	)
 	addTween(sizeTween)
