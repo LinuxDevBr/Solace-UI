@@ -2067,7 +2067,7 @@ local function playOpenAnimation(frame)
 
 	local sizeTween = TweenService:Create(
 		frame,
-		TweenInfo.new(1.1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		TweenInfo.new(1.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 		{ Size = finalSize }
 	)
 	addTween(sizeTween)
