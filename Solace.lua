@@ -1955,6 +1955,57 @@ local function resolveKeyProviders(keyConfig)
 	return providers
 end
 
+local function playOpenAnimation(frame, scaleObject, targetScale, onComplete)
+	local gui = frame.Parent
+	local margin = math.max(targetScale, 1) * 1.15
+	local group = Solace.Instance("CanvasGroup", {
+		Parent = gui,
+		AnchorPoint = frame.AnchorPoint,
+		Position = frame.Position,
+		Size = UDim2.new(0, frame.Size.X.Offset * margin + 40, 0, frame.Size.Y.Offset * margin + 40),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		ZIndex = frame.ZIndex,
+	})
+	local finalPosition = frame.Position
+	frame.Parent = group
+	frame.Position = UDim2.new(0.5, 0, 0.5, 18)
+	scaleObject.Scale = targetScale * 0.92
+
+	local fadeTween = TweenService:Create(
+		group,
+		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ GroupTransparency = 0 }
+	)
+	local scaleTween = TweenService:Create(
+		scaleObject,
+		TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+		{ Scale = targetScale }
+	)
+	local moveTween = TweenService:Create(
+		frame,
+		TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+		{ Position = UDim2.new(0.5, 0, 0.5, 0) }
+	)
+	addTween(fadeTween)
+	addTween(scaleTween)
+	addTween(moveTween)
+	fadeTween:Play()
+	scaleTween:Play()
+	moveTween:Play()
+	moveTween.Completed:Once(function()
+		if group.Parent then
+			frame.Parent = gui
+			frame.Position = finalPosition
+			group:Destroy()
+		end
+		if onComplete then
+			onComplete()
+		end
+	end)
+end
+
 function Solace.ValidateKeySystem(keyConfig)
 	if type(keyConfig) ~= "table" or keyConfig.Enabled == false then
 		return true
@@ -2041,6 +2092,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		Active = true,
 	})
 	Solace.Instance("UICorner", { Parent = panel, CornerRadius = UDim.new(0, 10) })
+	local panelScale = Solace.Instance("UIScale", { Parent = panel, Scale = 1 })
 	Solace.Instance("UIPadding", {
 		Parent = panel,
 		PaddingTop = UDim.new(0, 16),
@@ -2361,8 +2413,11 @@ function Solace.ValidateKeySystem(keyConfig)
 	end
 	addKeyDragConnection(panel.InputBegan:Connect(function(input)
 		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
+			panel.Parent == keyGui
+			and (
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			)
 		then
 			isDraggingKey = true
 			dragStartKey = input.Position
@@ -2440,6 +2495,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 		validating = false
 	end))
+	playOpenAnimation(panel, panelScale, 1)
 	while keyGui.Parent and not accepted and not isDestroyed do
 		task.wait()
 	end
@@ -2723,16 +2779,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		setreadonly(mt, true)
 	end
 
-	task.defer(function()
-		ProtectGui(SolaceUI)
-		SolaceUI.Parent = parent
-
-		if isDebugUser() then
-			local loadTime = tick() - Solace.Debug.StartTime
-			print(string.format("Interface load time: %.3f seconds", loadTime))
-		end
-	end)
-
 	local savedWidth = Solace.SavedResize.Width or Solace.DefaultResize.Width
 	local savedHeight = Solace.SavedResize.Height or Solace.DefaultResize.Height
 
@@ -2742,9 +2788,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Parent = SolaceUI,
 		BackgroundColor3 = Solace.MainFrameColor,
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
-		BackgroundTransparency = 0,
+		BackgroundTransparency = Solace.UITransparency,
 		BorderSizePixel = 0,
-		Size = UDim2.new(0, 0, 0, 0),
+		Size = uiSize,
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Active = true,
@@ -2784,13 +2830,63 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local dragStartMain = nil
 	local startPosMain = nil
 
-	local openingTween = TweenInfo.new(0.75, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-	local mainSizeTween = TweenService:Create(Main, openingTween, {
-		Size = uiSize,
-	})
-	addTween(mainSizeTween)
-	mainSizeTween:Play()
-	Main.BackgroundTransparency = Solace.UITransparency
+	local introActive = true
+
+	task.defer(function()
+		ProtectGui(SolaceUI)
+		SolaceUI.Parent = parent
+
+		playOpenAnimation(Main, MainUIScale, Solace.UIScale, function()
+			introActive = false
+		end)
+
+		local introLine = Solace.Instance("Frame", {
+			Parent = Main,
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BorderSizePixel = 0,
+			Size = UDim2.new(0, 0, 0, 1),
+			Position = UDim2.new(0.5, 0, 0, 30),
+			AnchorPoint = Vector2.new(0.5, 0),
+			ZIndex = 3,
+		})
+		Solace.Instance("UIGradient", {
+			Parent = introLine,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+				ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
+				ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+			}),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.5, 0),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		})
+		local lineTween = TweenService:Create(
+			introLine,
+			TweenInfo.new(0.9, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0.2),
+			{ Size = UDim2.new(1, 0, 0, 1) }
+		)
+		addTween(lineTween)
+		lineTween:Play()
+		lineTween.Completed:Once(function()
+			local fadeTween = TweenService:Create(
+				introLine,
+				TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 1 }
+			)
+			addTween(fadeTween)
+			fadeTween:Play()
+			fadeTween.Completed:Once(function()
+				introLine:Destroy()
+			end)
+		end)
+
+		if isDebugUser() then
+			local loadTime = tick() - Solace.Debug.StartTime
+			print(string.format("Interface load time: %.3f seconds", loadTime))
+		end
+	end)
 
 	local ResizeHandle = Solace.Instance("ImageButton", {
 		Parent = Main,
@@ -2809,8 +2905,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	addConnection(ResizeHandle.InputBegan:Connect(function(input)
 		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
+			Main.Parent == SolaceUI
+			and (
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			)
 		then
 			isResizing = true
 			startSize = Main.Size
@@ -2855,8 +2954,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local function setupDragHandlers(frame)
 		addConnection(frame.InputBegan:Connect(function(input)
 			if
-				input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
+				Main.Parent == SolaceUI
+				and (
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				)
 			then
 				isDraggingMain = true
 				dragStartMain = input.Position
@@ -3382,6 +3484,29 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = 2,
 		})
+
+		if introActive then
+			local slideInfo = TweenInfo.new(
+				0.6,
+				Enum.EasingStyle.Exponential,
+				Enum.EasingDirection.Out,
+				0,
+				false,
+				0.15 + tabIndex * 0.05
+			)
+			local textPosition = TabText.Position
+			TabText.Position = textPosition - UDim2.new(0, 14, 0, 0)
+			local textTween = TweenService:Create(TabText, slideInfo, { Position = textPosition })
+			addTween(textTween)
+			textTween:Play()
+			if TabIcon then
+				local iconPosition = TabIcon.Position
+				TabIcon.Position = iconPosition - UDim2.new(0, 14, 0, 0)
+				local iconTween = TweenService:Create(TabIcon, slideInfo, { Position = iconPosition })
+				addTween(iconTween)
+				iconTween:Play()
+			end
+		end
 
 		local TabContent = Solace.Instance("Frame", {
 			Parent = Content,
