@@ -81,19 +81,31 @@ local function safeListFiles(folder)
 end
 
 local activeConnections = {}
-local activeTweens = {}
+local activeTweens = setmetatable({}, { __mode = "k" })
 local isDestroyed = false
+local connectionsSincePrune = 0
 
 local function addConnection(c)
 	if c then
 		table.insert(activeConnections, c)
+		connectionsSincePrune = connectionsSincePrune + 1
+		if connectionsSincePrune >= 200 then
+			connectionsSincePrune = 0
+			local alive = {}
+			for _, connection in ipairs(activeConnections) do
+				if connection.Connected then
+					table.insert(alive, connection)
+				end
+			end
+			activeConnections = alive
+		end
 	end
 	return c
 end
 
 local function addTween(t)
 	if t then
-		table.insert(activeTweens, t)
+		activeTweens[t] = true
 	end
 	return t
 end
@@ -2619,7 +2631,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	end))
 	playOpenAnimation(panel)
 	while keyGui.Parent and not accepted and not isDestroyed do
-		task.wait()
+		task.wait(0.05)
 	end
 	for _, c in ipairs(keyDragConnections) do
 		if c and c.Connected then
@@ -2798,13 +2810,11 @@ function Solace.Destroy()
 			c:Disconnect()
 		end
 	end
-	for _, t in ipairs(activeTweens) do
-		if t then
-			t:Cancel()
-		end
+	for t in pairs(activeTweens) do
+		t:Cancel()
 	end
 	activeConnections = {}
-	activeTweens = {}
+	table.clear(activeTweens)
 
 	for _, notificationData in ipairs(Solace.ActiveNotifications) do
 		if notificationData.Holder and notificationData.Holder.Parent then
