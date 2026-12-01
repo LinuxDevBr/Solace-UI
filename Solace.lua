@@ -4027,7 +4027,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					end
 
 					for _, element in ipairs(targetElements) do
-						if element and element.Parent and element.Name ~= "DropFrame" then
+						if element and element.Parent and element.Name ~= "List" then
 							element.Visible = CollapseDefault
 						end
 					end
