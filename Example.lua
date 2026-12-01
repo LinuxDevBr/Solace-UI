@@ -4,11 +4,6 @@ until game:IsLoaded()
 
 local Solace = loadstring(game:HttpGet("https://raw.githubusercontent.com/LinuxDevBr/Solace-UI/main/Solace.lua"))()
 
-Solace.Debug = {
-	Enabled = true,
-	Users = { 7076822081 },
-}
-
 local Window = Solace:CreateWindow({
 	Title = "Solace",
 	Subtitle = "Solace",

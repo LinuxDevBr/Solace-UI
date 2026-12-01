@@ -24,8 +24,6 @@ getgenv().LPH_NO_VIRTUALIZE = LPH_NO_VIRTUALIZE or function(f)
 	return f
 end
 
-local ExecutorName = identifyexecutor and identifyexecutor() or "Unknown"
-
 local readfile = readfile or getgenv().readfile
 local writefile = writefile or getgenv().writefile
 local isfolder = isfolder or getgenv().isfolder
@@ -1080,27 +1078,6 @@ local LucideIcons = {
 	["zoom-in"] = "rbxassetid://10747384552",
 	["zoom-out"] = "rbxassetid://10747384679",
 }
-
-Solace.Debug = {
-	Enabled = false,
-	Users = {},
-	StartTime = nil,
-}
-
-local function isDebugUser()
-	if not Solace.Debug.Enabled then
-		return false
-	end
-	local playerUserId = tostring(LocalPlayer.UserId)
-	local playerName = LocalPlayer.Name
-	for _, entry in ipairs(Solace.Debug.Users) do
-		local entryStr = tostring(entry)
-		if entryStr == playerUserId or entryStr == playerName then
-			return true
-		end
-	end
-	return false
-end
 
 local downloadedIcons = {}
 
@@ -2846,7 +2823,6 @@ end
 Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	config = applyConfigAliases(config)
 	isDestroyed = false
-	Solace.Debug.StartTime = tick()
 
 	if config.ConfigFolder then
 		Solace.ConfigFolder = config.ConfigFolder
@@ -2902,11 +2878,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		and getnamecallmethod ~= nil
 		and checkcaller ~= nil
 
-	if isDebugUser() then
-		print("Executor: " .. ExecutorName)
-		print("Anti-tamper protection is " .. (antiTamperSupported and "ENABLED" or "DISABLED"))
-	end
-
 	if antiTamperSupported then
 		local mt = getrawmetatable(game)
 		local old = mt.__namecall
@@ -2915,9 +2886,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local method = getnamecallmethod()
 			if self == SolaceUI and (method == "Destroy" or method == "destroy") then
 				if not checkcaller() then
-					if isDebugUser() then
-						print("Tamper detected! External script attempted to destroy the interface")
-					end
 					return
 				end
 			end
@@ -2981,11 +2949,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		ProtectGui(SolaceUI)
 		SolaceUI.Parent = parent
 		playOpenAnimation(Main)
-
-		if isDebugUser() then
-			local loadTime = tick() - Solace.Debug.StartTime
-			print(string.format("Interface load time: %.3f seconds", loadTime))
-		end
 	end)
 
 	local ResizeHandle = Solace.Instance("ImageButton", {
