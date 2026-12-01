@@ -1,7 +1,7 @@
-for _, globalName in ipairs({ "Solace", "SolaceInstance" }) do
-	local previousSolace = getgenv()[globalName]
-	if type(previousSolace) == "table" and type(previousSolace.Destroy) == "function" then
-		pcall(previousSolace.Destroy)
+for _, GlobalName in ipairs({ "Solace", "SolaceInstance" }) do
+	local PreviousSolace = getgenv()[GlobalName]
+	if type(PreviousSolace) == "table" and type(PreviousSolace.Destroy) == "function" then
+		pcall(PreviousSolace.Destroy)
 	end
 end
 getgenv().SolaceInstance = nil
@@ -29,7 +29,7 @@ local delfile = delfile
 local listfiles = listfiles
 local getcustomasset = getcustomasset or getsynasset
 
-local function ensureFolder(folder)
+local function EnsureFolder(folder)
 	if not isfolder then
 		return
 	end
@@ -39,14 +39,14 @@ local function ensureFolder(folder)
 	end
 end
 
-local function writeFile(path, data)
+local function WriteFile(path, data)
 	if not writefile then
 		return false
 	end
 	return (pcall(writefile, path, data))
 end
 
-local function readFile(path)
+local function ReadFile(path)
 	if not readfile then
 		return nil
 	end
@@ -57,14 +57,14 @@ local function readFile(path)
 	return nil
 end
 
-local function deleteFile(path)
+local function DeleteFile(path)
 	if not delfile then
 		return false
 	end
 	return (pcall(delfile, path))
 end
 
-local function listFiles(folder)
+local function ListFiles(folder)
 	if not listfiles then
 		return {}
 	end
@@ -75,37 +75,37 @@ local function listFiles(folder)
 	return {}
 end
 
-local trackedConnections = {}
-local trackedTweens = setmetatable({}, { __mode = "k" })
-local isDestroyed = false
-local connectionCount = 0
+local TrackedConnections = {}
+local TrackedTweens = setmetatable({}, { __mode = "k" })
+local IsDestroyed = false
+local ConnectionCount = 0
 
-local function trackConnection(c)
+local function TrackConnection(c)
 	if c then
-		table.insert(trackedConnections, c)
-		connectionCount = connectionCount + 1
-		if connectionCount >= 200 then
-			connectionCount = 0
+		table.insert(TrackedConnections, c)
+		ConnectionCount = ConnectionCount + 1
+		if ConnectionCount >= 200 then
+			ConnectionCount = 0
 			local alive = {}
-			for _, connection in ipairs(trackedConnections) do
+			for _, connection in ipairs(TrackedConnections) do
 				if connection.Connected then
 					table.insert(alive, connection)
 				end
 			end
-			trackedConnections = alive
+			TrackedConnections = alive
 		end
 	end
 	return c
 end
 
-local function trackTween(t)
+local function TrackTween(t)
 	if t then
-		trackedTweens[t] = true
+		TrackedTweens[t] = true
 	end
 	return t
 end
 
-local function allowColonCall(owner, fn)
+local function AllowColonCall(owner, fn)
 	return function(first, ...)
 		if first == owner then
 			return fn(...)
@@ -126,7 +126,7 @@ local ConfigAliases = {
 	Providers = { "API" },
 }
 
-local function applyAliases(config)
+local function ApplyAliases(config)
 	local result = {}
 	if type(config) == "table" then
 		for key, value in pairs(config) do
@@ -146,11 +146,11 @@ local function applyAliases(config)
 	return result
 end
 
-local function createElement(instance, elementType, config, methods)
-	instance.Name = elementType
-	local handle = { Instance = instance, Type = elementType, Name = config and (config.Name or config.Title) }
+local function CreateElement(instance, ElementType, config, methods)
+	instance.Name = ElementType
+	local handle = { Instance = instance, Type = ElementType, Name = config and (config.Name or config.Title) }
 	for key, value in pairs(methods or {}) do
-		handle[key] = allowColonCall(handle, value)
+		handle[key] = AllowColonCall(handle, value)
 	end
 	if handle.SetValue and not handle.Set then
 		handle.Set = handle.SetValue
@@ -158,37 +158,37 @@ local function createElement(instance, elementType, config, methods)
 	if handle.GetValue and not handle.Get then
 		handle.Get = handle.GetValue
 	end
-	local customSetName = handle.SetName
-	handle.SetName = allowColonCall(handle, function(newName)
-		newName = tostring(newName)
-		if customSetName then
-			customSetName(newName)
+	local CustomSetName = handle.SetName
+	handle.SetName = AllowColonCall(handle, function(NewName)
+		NewName = tostring(NewName)
+		if CustomSetName then
+			CustomSetName(NewName)
 		else
-			local oldName = handle.Name
+			local OldName = handle.Name
 			for _, descendant in ipairs(instance:GetDescendants()) do
-				if (descendant:IsA("TextLabel") or descendant:IsA("TextButton")) and descendant.Text == oldName then
-					descendant.Text = newName
+				if (descendant:IsA("TextLabel") or descendant:IsA("TextButton")) and descendant.Text == OldName then
+					descendant.Text = NewName
 					break
 				end
 			end
 		end
-		handle.Name = newName
+		handle.Name = NewName
 	end)
-	handle.GetName = allowColonCall(handle, function()
+	handle.GetName = AllowColonCall(handle, function()
 		return handle.Name
 	end)
-	local customSetVisible = handle.SetVisible
-	handle.SetVisible = allowColonCall(handle, function(visible)
+	local CustomSetVisible = handle.SetVisible
+	handle.SetVisible = AllowColonCall(handle, function(visible)
 		visible = visible and true or false
-		if customSetVisible then
-			customSetVisible(visible)
+		if CustomSetVisible then
+			CustomSetVisible(visible)
 		end
 		instance.Visible = visible
 	end)
-	local customDestroy = handle.Destroy
-	handle.Destroy = allowColonCall(handle, function()
-		if customDestroy then
-			customDestroy()
+	local CustomDestroy = handle.Destroy
+	handle.Destroy = AllowColonCall(handle, function()
+		if CustomDestroy then
+			CustomDestroy()
 		end
 		for index = #Solace.SavedElements, 1, -1 do
 			local saved = Solace.SavedElements[index]
@@ -201,13 +201,13 @@ local function createElement(instance, elementType, config, methods)
 	return setmetatable(handle, { __index = instance })
 end
 
-local function onTap(objects, onPress)
+local function OnTap(objects, OnPress)
 	local pressing = false
-	local pressStart = nil
+	local PressStart = nil
 	local moved = false
-	local activeInput = nil
+	local ActiveInput = nil
 	for _, object in ipairs(objects) do
-		trackConnection(object.InputBegan:Connect(function(input)
+		TrackConnection(object.InputBegan:Connect(function(input)
 			if
 				(
 					input.UserInputType == Enum.UserInputType.Touch
@@ -215,40 +215,40 @@ local function onTap(objects, onPress)
 				) and input.UserInputState == Enum.UserInputState.Begin
 			then
 				pressing = true
-				pressStart = input.Position
+				PressStart = input.Position
 				moved = false
-				activeInput = input
+				ActiveInput = input
 			end
 		end))
-		trackConnection(object.InputChanged:Connect(function(input)
+		TrackConnection(object.InputChanged:Connect(function(input)
 			if
 				pressing
-				and pressStart
-				and activeInput
+				and PressStart
+				and ActiveInput
 				and (
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseMovement
 				)
 			then
-				local delta = input.Position - pressStart
+				local delta = input.Position - PressStart
 				if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
 					moved = true
 				end
 			end
 		end))
-		trackConnection(object.InputEnded:Connect(function(input)
+		TrackConnection(object.InputEnded:Connect(function(input)
 			if
 				(
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
 				)
 				and pressing
-				and activeInput == input
+				and ActiveInput == input
 			then
 				pressing = false
-				activeInput = nil
+				ActiveInput = nil
 				if not moved then
-					onPress()
+					OnPress()
 				end
 				moved = false
 			end
@@ -1077,57 +1077,57 @@ local Icons = {
 	["zoom-out"] = "rbxassetid://10747384679",
 }
 
-local downloadedIcons = {}
+local DownloadedIcons = {}
 
-local function isImage(data)
+local function IsImage(data)
 	return type(data) == "string"
 		and (string.sub(data, 1, 8) == "\137PNG\r\n\26\n" or string.sub(data, 1, 3) == "\255\216\255")
 end
 
-local function downloadIcon(url)
-	if downloadedIcons[url] then
-		return downloadedIcons[url]
+local function DownloadIcon(url)
+	if DownloadedIcons[url] then
+		return DownloadedIcons[url]
 	end
 	if not getcustomasset or not writefile then
 		return nil
 	end
 	local folder = Solace.Folder .. "/Icons"
-	ensureFolder(Solace.Folder)
-	ensureFolder(folder)
-	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
+	EnsureFolder(Solace.Folder)
+	EnsureFolder(folder)
+	local FileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
 	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
-	local path = folder .. "/" .. fileName .. extension
-	if not isImage(readFile(path)) then
+	local path = folder .. "/" .. FileName .. extension
+	if not IsImage(ReadFile(path)) then
 		local ok, data = pcall(function()
 			return game:HttpGet(url)
 		end)
-		if not ok or not isImage(data) or not writeFile(path, data) then
+		if not ok or not IsImage(data) or not WriteFile(path, data) then
 			return nil
 		end
 	end
 	local ok, asset = pcall(getcustomasset, path)
 	if ok and type(asset) == "string" and asset ~= "" then
-		downloadedIcons[url] = asset
+		DownloadedIcons[url] = asset
 		return asset
 	end
 	return nil
 end
 
-local function getIcon(iconInput)
-	if type(iconInput) ~= "string" or iconInput == "" then
+local function GetIcon(IconInput)
+	if type(IconInput) ~= "string" or IconInput == "" then
 		return nil
 	end
-	if string.find(iconInput, "^https?://") then
-		return downloadIcon(iconInput)
+	if string.find(IconInput, "^https?://") then
+		return DownloadIcon(IconInput)
 	end
-	if string.find(iconInput, "rbxassetid://", 1, true) then
-		return iconInput
+	if string.find(IconInput, "rbxassetid://", 1, true) then
+		return IconInput
 	end
-	local resolvedIcon = Icons[iconInput]
-	if resolvedIcon then
-		return resolvedIcon
+	local ResolvedIcon = Icons[IconInput]
+	if ResolvedIcon then
+		return ResolvedIcon
 	end
-	return iconInput
+	return IconInput
 end
 
 Solace.Font = Font.fromName("BuilderSans", Enum.FontWeight.Medium)
@@ -1148,7 +1148,7 @@ Solace.Accent = Color3.fromRGB(0, 120, 212)
 Solace.Transparency = 0.1
 Solace.Scale = 0.85
 
-local function darkenColor(color)
+local function DarkenColor(color)
 	local h, s, v = color:ToHSV()
 	return Color3.fromHSV(h, s, v * 0.4)
 end
@@ -1167,7 +1167,7 @@ Solace.SavedElements = {}
 Solace.Options = {}
 Solace.Gui = nil
 
-local function getElementId(config)
+local function GetElementId(config)
 	if not config then
 		return nil
 	end
@@ -1200,8 +1200,8 @@ function Solace.Ignore(names)
 	end
 end
 
-function Solace.SetFont(fontConfig)
-	local function resolveFont(value, weight)
+function Solace.SetFont(FontConfig)
+	local function ResolveFont(value, weight)
 		if typeof(value) == "Font" then
 			return value
 		elseif type(value) == "string" then
@@ -1238,27 +1238,27 @@ function Solace.SetFont(fontConfig)
 		return nil
 	end
 
-	if type(fontConfig) == "table" then
-		if fontConfig.Regular then
-			local resolved = resolveFont(fontConfig.Regular, Enum.FontWeight.Medium)
+	if type(FontConfig) == "table" then
+		if FontConfig.Regular then
+			local resolved = ResolveFont(FontConfig.Regular, Enum.FontWeight.Medium)
 			if resolved then
 				Solace.Font = resolved
 			end
 		end
-		if fontConfig.Bold then
-			local resolved = resolveFont(fontConfig.Bold, Enum.FontWeight.Bold)
+		if FontConfig.Bold then
+			local resolved = ResolveFont(FontConfig.Bold, Enum.FontWeight.Bold)
 			if resolved then
 				Solace.BoldFont = resolved
 			end
 		end
-	elseif type(fontConfig) == "string" or typeof(fontConfig) == "Font" then
-		local resolvedRegular = resolveFont(fontConfig, Enum.FontWeight.Medium)
-		local resolvedBold = resolveFont(fontConfig, Enum.FontWeight.Bold)
-		if resolvedRegular then
-			Solace.Font = resolvedRegular
+	elseif type(FontConfig) == "string" or typeof(FontConfig) == "Font" then
+		local ResolvedRegular = ResolveFont(FontConfig, Enum.FontWeight.Medium)
+		local ResolvedBold = ResolveFont(FontConfig, Enum.FontWeight.Bold)
+		if ResolvedRegular then
+			Solace.Font = ResolvedRegular
 		end
-		if resolvedBold then
-			Solace.BoldFont = resolvedBold
+		if ResolvedBold then
+			Solace.BoldFont = ResolvedBold
 		end
 	else
 		print("SetFont: Invalid font configuration. Use a string, a Font datatype, or a table with Regular/Bold keys")
@@ -1289,22 +1289,22 @@ function Solace.TrackSlider(element)
 end
 
 function Solace.ClampSize(width, height)
-	local minWidth = 400
-	local minHeight = 300
-	local maxWidth = 800
-	local maxHeight = 400
-	width = math.clamp(width, minWidth, maxWidth)
-	height = math.clamp(height, minHeight, maxHeight)
+	local MinWidth = 400
+	local MinHeight = 300
+	local MaxWidth = 800
+	local MaxHeight = 400
+	width = math.clamp(width, MinWidth, MaxWidth)
+	height = math.clamp(height, MinHeight, MaxHeight)
 	return width, height
 end
 
-local function writeJson(fileName, data)
-	ensureFolder(Solace.Folder)
-	return writeFile(Solace.Folder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
+local function WriteJson(FileName, data)
+	EnsureFolder(Solace.Folder)
+	return WriteFile(Solace.Folder .. "/" .. FileName .. ".json", HttpService:JSONEncode(data))
 end
 
-local function readJson(fileName)
-	local json = readFile(Solace.Folder .. "/" .. fileName .. ".json")
+local function ReadJson(FileName)
+	local json = ReadFile(Solace.Folder .. "/" .. FileName .. ".json")
 	if not json then
 		return nil
 	end
@@ -1316,14 +1316,14 @@ local function readJson(fileName)
 end
 
 function Solace.SaveSize()
-	return writeJson("resize", {
+	return WriteJson("resize", {
 		Width = Solace.SavedSize.Width,
 		Height = Solace.SavedSize.Height,
 	})
 end
 
 function Solace.LoadSize()
-	local data = readJson("resize")
+	local data = ReadJson("resize")
 	if data then
 		Solace.SavedSize.Width, Solace.SavedSize.Height = Solace.ClampSize(
 			tonumber(data.Width) or Solace.DefaultSize.Width,
@@ -1333,14 +1333,14 @@ function Solace.LoadSize()
 end
 
 function Solace.SaveStartup()
-	return writeJson("autoload", {
+	return WriteJson("autoload", {
 		Enabled = Solace.StartupEnabled,
 		ConfigName = Solace.StartupConfig,
 	})
 end
 
 function Solace.LoadStartup()
-	local data = readJson("autoload")
+	local data = ReadJson("autoload")
 	if not data then
 		return
 	end
@@ -1349,7 +1349,7 @@ function Solace.LoadStartup()
 	if
 		Solace.StartupEnabled
 		and Solace.StartupConfig ~= ""
-		and not readFile(Solace.Folder .. "/" .. Solace.StartupConfig .. ".json")
+		and not ReadFile(Solace.Folder .. "/" .. Solace.StartupConfig .. ".json")
 	then
 		Solace.StartupConfig = ""
 		Solace.StartupEnabled = false
@@ -1358,22 +1358,22 @@ function Solace.LoadStartup()
 end
 
 function Solace.SavePrivacy()
-	return writeJson("privacy", { Enabled = Solace.HideIdentity })
+	return WriteJson("privacy", { Enabled = Solace.HideIdentity })
 end
 
 function Solace.LoadPrivacy()
-	local data = readJson("privacy")
+	local data = ReadJson("privacy")
 	if data then
 		Solace.HideIdentity = data.Enabled == true
 	end
 end
 
 function Solace.SaveScale()
-	return writeJson("uiscale", { Scale = Solace.Scale })
+	return WriteJson("uiscale", { Scale = Solace.Scale })
 end
 
 function Solace.LoadScale()
-	local data = readJson("uiscale")
+	local data = ReadJson("uiscale")
 	if data then
 		Solace.Scale = math.clamp(tonumber(data.Scale) or 0.85, 0.75, 1.25)
 	end
@@ -1399,28 +1399,28 @@ function Solace.SaveConfig(name)
 			"Config name contains invalid characters. Use only letters, numbers, spaces, underscores and hyphens"
 	end
 
-	local configData = {
+	local ConfigData = {
 		Elements = {},
 		ConfigName = name,
 		SchemaVersion = Solace.ConfigVersion,
 		SaveTime = os.time(),
 	}
 
-	for _, elementData in ipairs(Solace.SavedElements) do
-		local element = elementData.Element
-		local value = elementData.GetValue()
+	for _, ElementData in ipairs(Solace.SavedElements) do
+		local element = ElementData.Element
+		local value = ElementData.GetValue()
 		if value ~= nil and not Solace.IgnoreList[element.Name] then
-			table.insert(configData.Elements, {
+			table.insert(ConfigData.Elements, {
 				Type = element.Type,
 				Name = element.Name,
-				TabName = elementData.TabName,
+				TabName = ElementData.TabName,
 				ElementId = element.Id,
 				Value = value,
 			})
 		end
 	end
 
-	if not writeJson(name, configData) then
+	if not WriteJson(name, ConfigData) then
 		return false, "Error saving configuration"
 	end
 	Solace.RefreshConfigs()
@@ -1432,27 +1432,27 @@ function Solace.LoadConfig(name)
 		return false, "Config name cannot be empty"
 	end
 
-	local configData = readJson(name)
-	if not configData or type(configData.Elements) ~= "table" then
+	local ConfigData = ReadJson(name)
+	if not ConfigData or type(ConfigData.Elements) ~= "table" then
 		return false, "Configuration file not found or invalid"
 	end
-	if (tonumber(configData.SchemaVersion) or 1) > Solace.ConfigVersion then
+	if (tonumber(ConfigData.SchemaVersion) or 1) > Solace.ConfigVersion then
 		return false, "Configuration schema is newer than this UI"
 	end
 
-	for _, elementInfo in ipairs(configData.Elements) do
-		for _, elementData in ipairs(Solace.SavedElements) do
-			local element = elementData.Element
-			local matchesElement
-			if elementInfo.ElementId ~= nil and elementInfo.ElementId ~= "" and element.Id ~= nil then
-				matchesElement = tostring(element.Id) == tostring(elementInfo.ElementId)
+	for _, ElementInfo in ipairs(ConfigData.Elements) do
+		for _, ElementData in ipairs(Solace.SavedElements) do
+			local element = ElementData.Element
+			local MatchesElement
+			if ElementInfo.ElementId ~= nil and ElementInfo.ElementId ~= "" and element.Id ~= nil then
+				MatchesElement = tostring(element.Id) == tostring(ElementInfo.ElementId)
 			else
-				matchesElement = element.Type == elementInfo.Type
-					and element.Name == elementInfo.Name
-					and elementData.TabName == elementInfo.TabName
+				MatchesElement = element.Type == ElementInfo.Type
+					and element.Name == ElementInfo.Name
+					and ElementData.TabName == ElementInfo.TabName
 			end
-			if matchesElement and not elementData.IsAutoLoadInput then
-				pcall(elementData.SetValue, elementInfo.Value)
+			if MatchesElement and not ElementData.IsAutoLoadInput then
+				pcall(ElementData.SetValue, ElementInfo.Value)
 			end
 		end
 	end
@@ -1465,7 +1465,7 @@ function Solace.DeleteConfig(name)
 	if not name or name == "" then
 		return false, "Config name cannot be empty"
 	end
-	if not deleteFile(Solace.Folder .. "/" .. name .. ".json") then
+	if not DeleteFile(Solace.Folder .. "/" .. name .. ".json") then
 		return false, "Error deleting configuration"
 	end
 	Solace.RefreshConfigs()
@@ -1474,10 +1474,10 @@ end
 
 function Solace.RefreshConfigs()
 	Solace.Configs = {}
-	for _, file in ipairs(listFiles(Solace.Folder)) do
-		local configName = string.match(file, "([^/\\]+)%.json$")
-		if configName and not SettingsFiles[configName] then
-			table.insert(Solace.Configs, configName)
+	for _, file in ipairs(ListFiles(Solace.Folder)) do
+		local SavedName = string.match(file, "([^/\\]+)%.json$")
+		if SavedName and not SettingsFiles[SavedName] then
+			table.insert(Solace.Configs, SavedName)
 		end
 	end
 	return true, Solace.Configs
@@ -1487,32 +1487,32 @@ function Solace.Callback(Function, ...)
 	if not Function then
 		return
 	end
-	if isDestroyed then
+	if IsDestroyed then
 		return
 	end
 
-	local success, errorMessage = pcall(Function, ...)
+	local success, ErrorMessage = pcall(Function, ...)
 
 	if not success then
-		local errorText = "Unknown error occurred"
-		if errorMessage then
-			if type(errorMessage) == "string" then
-				local _, i = errorMessage:find(":%d+:")
+		local ErrorText = "Unknown error occurred"
+		if ErrorMessage then
+			if type(ErrorMessage) == "string" then
+				local _, i = ErrorMessage:find(":%d+:")
 				if not i then
-					errorText = errorMessage
+					ErrorText = ErrorMessage
 				else
-					errorText = errorMessage:sub(i + 1)
+					ErrorText = ErrorMessage:sub(i + 1)
 				end
-			elseif type(errorMessage) == "table" and errorMessage.message then
-				errorText = tostring(errorMessage.message)
+			elseif type(ErrorMessage) == "table" and ErrorMessage.message then
+				ErrorText = tostring(ErrorMessage.message)
 			else
-				errorText = tostring(errorMessage)
+				ErrorText = tostring(ErrorMessage)
 			end
 		end
-		print("Callback error:", errorText)
+		print("Callback error:", ErrorText)
 		Solace.Notify({
 			Title = "Callback Error",
-			Content = errorText,
+			Content = ErrorText,
 			Duration = 5,
 		})
 	end
@@ -1520,11 +1520,11 @@ end
 
 function Solace.LayoutNotifications()
 	local spacing = 10
-	local startOffset = 10
+	local StartOffset = 10
 
-	for i, notificationData in ipairs(Solace.Notifications) do
-		if notificationData.Frame and notificationData.Frame.Parent then
-			local yOffset = startOffset
+	for i, NotificationData in ipairs(Solace.Notifications) do
+		if NotificationData.Frame and NotificationData.Frame.Parent then
+			local YOffset = StartOffset
 
 			for j = 1, i - 1 do
 				if
@@ -1532,31 +1532,31 @@ function Solace.LayoutNotifications()
 					and Solace.Notifications[j].Frame
 					and Solace.Notifications[j].Frame.Parent
 				then
-					yOffset = yOffset + Solace.Notifications[j].Frame.Size.Y.Offset + spacing
+					YOffset = YOffset + Solace.Notifications[j].Frame.Size.Y.Offset + spacing
 				end
 			end
 
-			local targetPosition = UDim2.new(
+			local TargetPosition = UDim2.new(
 				1,
-				-notificationData.Frame.Size.X.Offset - 15,
+				-NotificationData.Frame.Size.X.Offset - 15,
 				1,
-				-yOffset - notificationData.Frame.Size.Y.Offset
+				-YOffset - NotificationData.Frame.Size.Y.Offset
 			)
-			local tweenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local Info = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-			local tween = TweenService:Create(notificationData.Frame, tweenInfo, {
-				Position = targetPosition,
+			local tween = TweenService:Create(NotificationData.Frame, Info, {
+				Position = TargetPosition,
 			})
 
-			trackTween(tween)
+			TrackTween(tween)
 			tween:Play()
 		end
 	end
 end
 
-function Solace.RemoveNotification(notificationId)
-	for i, notificationData in ipairs(Solace.Notifications) do
-		if notificationData.Id == notificationId then
+function Solace.RemoveNotification(NotificationId)
+	for i, NotificationData in ipairs(Solace.Notifications) do
+		if NotificationData.Id == NotificationId then
 			table.remove(Solace.Notifications, i)
 			break
 		end
@@ -1564,7 +1564,7 @@ function Solace.RemoveNotification(notificationId)
 	Solace.LayoutNotifications()
 end
 
-local function getGuiParent()
+local function GetGuiParent()
 	if RunService:IsStudio() then
 		return LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer.PlayerGui
 	elseif gethui then
@@ -1575,14 +1575,14 @@ local function getGuiParent()
 	return LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer.PlayerGui
 end
 
-local function getRequest()
+local function GetRequest()
 	return request or http_request or (syn and syn.request) or (fluxus and fluxus.request)
 end
 
 local function sha256(value)
-	local cryptLibrary = crypt or (syn and syn.crypt)
-	if cryptLibrary and cryptLibrary.hash then
-		local ok, result = pcall(cryptLibrary.hash, tostring(value), "sha256")
+	local CryptLibrary = crypt or (syn and syn.crypt)
+	if CryptLibrary and CryptLibrary.hash then
+		local ok, result = pcall(CryptLibrary.hash, tostring(value), "sha256")
 		if ok and type(result) == "string" and string.match(result, "^%x+$") and #result == 64 then
 			return string.lower(result)
 		end
@@ -1706,56 +1706,56 @@ local function sha256(value)
 	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x", table.unpack(words))
 end
 
-local function httpRequest(options)
-	local requestFunction = getRequest()
-	if not requestFunction then
+local function HttpRequest(options)
+	local RequestFunction = GetRequest()
+	if not RequestFunction then
 		return nil, "This executor does not support HTTP requests."
 	end
-	local ok, response = pcall(requestFunction, options)
+	local ok, response = pcall(RequestFunction, options)
 	if not ok or type(response) ~= "table" then
 		return nil, "Could not connect to the key service."
 	end
 	local body = response.Body or response.body or ""
 	local decoded = nil
 	if body ~= "" then
-		local decodeOk, result = pcall(HttpService.JSONDecode, HttpService, body)
-		if decodeOk then
+		local DecodeOk, result = pcall(HttpService.JSONDecode, HttpService, body)
+		if DecodeOk then
 			decoded = result
 		end
 	end
 	return { Status = response.StatusCode or response.status_code, Body = body, Data = decoded }, nil
 end
 
-local function getDeviceId()
+local function GetDeviceId()
 	if gethwid then
 		local ok, hwid = pcall(gethwid)
 		if ok and hwid and hwid ~= "" then
 			return tostring(hwid)
 		end
 	end
-	local ok, clientId = pcall(function()
+	local ok, ClientId = pcall(function()
 		return game:GetService("RbxAnalyticsService"):GetClientId()
 	end)
-	if ok and clientId and clientId ~= "" then
-		return clientId
+	if ok and ClientId and ClientId ~= "" then
+		return ClientId
 	end
 	return tostring(LocalPlayer.UserId)
 end
 
-local function copyText(link)
+local function CopyText(link)
 	if not setclipboard then
 		return false, link
 	end
 	return (pcall(setclipboard, link)), link
 end
 
-local function createPlatoboostProvider(provider)
-	local serviceId = tostring(applyAliases(provider).ServiceId or "")
+local function CreatePlatoboostProvider(provider)
+	local Service = tostring(ApplyAliases(provider).ServiceId or "")
 	local secret = tostring(provider.Secret or "")
 	local identifier = sha256(tostring(provider.Identifier or LocalPlayer.UserId))
 	local host = provider.Host or "https://api.platoboost.app"
-	local cachedLink = nil
-	local cachedAt = 0
+	local CachedLink = nil
+	local CachedAt = 0
 	local busy = false
 	local function nonce()
 		local result = ""
@@ -1767,23 +1767,23 @@ local function createPlatoboostProvider(provider)
 	local function integrity(data, value)
 		return not secret or secret == "" or data == sha256(value)
 	end
-	local function getLink()
-		if cachedLink and cachedAt + 600 > os.time() then
-			return true, cachedLink
+	local function GetLink()
+		if CachedLink and CachedAt + 600 > os.time() then
+			return true, CachedLink
 		end
-		local response, errorMessage = httpRequest({
+		local response, ErrorMessage = HttpRequest({
 			Url = host .. "/public/start",
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
-			Body = HttpService:JSONEncode({ service = serviceId, identifier = identifier }),
+			Body = HttpService:JSONEncode({ service = Service, identifier = identifier }),
 		})
 		if not response then
-			return false, errorMessage
+			return false, ErrorMessage
 		end
 		if response.Status == 200 and response.Data and response.Data.success and response.Data.data then
-			cachedLink = response.Data.data.url
-			cachedAt = os.time()
-			return true, cachedLink
+			CachedLink = response.Data.data.url
+			CachedAt = os.time()
+			return true, CachedLink
 		end
 		return false,
 			response.Status == 429 and "The service rate-limited the requests. Please wait a few seconds."
@@ -1795,50 +1795,50 @@ local function createPlatoboostProvider(provider)
 			return false, "Please wait for the previous validation to finish."
 		end
 		busy = true
-		local currentNonce = nonce()
+		local CurrentNonce = nonce()
 		local url = host
 			.. "/public/whitelist/"
-			.. serviceId
+			.. Service
 			.. "?identifier="
 			.. identifier
 			.. "&key="
 			.. HttpService:UrlEncode(key)
 			.. "&nonce="
-			.. currentNonce
-		local response, errorMessage = httpRequest({ Url = url, Method = "GET" })
+			.. CurrentNonce
+		local response, ErrorMessage = HttpRequest({ Url = url, Method = "GET" })
 		busy = false
 		if not response then
-			return false, errorMessage
+			return false, ErrorMessage
 		end
 		if response.Status ~= 200 or not response.Data or not response.Data.success then
 			return false, response.Data and response.Data.message or "Invalid response from the key service."
 		end
 		local data = response.Data.data or {}
-		if data.valid and integrity(data.hash, "true-" .. currentNonce .. "-" .. secret) then
+		if data.valid and integrity(data.hash, "true-" .. CurrentNonce .. "-" .. secret) then
 			return true, "Key validated."
 		end
 		if not data.valid and string.sub(key, 1, 4) == "KEY_" then
-			local redeemNonce = nonce()
-			local redeemResponse, redeemError = httpRequest({
-				Url = host .. "/public/redeem/" .. serviceId,
+			local RedeemNonce = nonce()
+			local RedeemResponse, RedeemError = HttpRequest({
+				Url = host .. "/public/redeem/" .. Service,
 				Method = "POST",
 				Headers = { ["Content-Type"] = "application/json" },
-				Body = HttpService:JSONEncode({ identifier = identifier, key = key, nonce = redeemNonce }),
+				Body = HttpService:JSONEncode({ identifier = identifier, key = key, nonce = RedeemNonce }),
 			})
 			if
-				redeemResponse
-				and redeemResponse.Status == 200
-				and redeemResponse.Data
-				and redeemResponse.Data.success
-				and redeemResponse.Data.data
-				and redeemResponse.Data.data.valid
-				and integrity(redeemResponse.Data.data.hash, "true-" .. redeemNonce .. "-" .. secret)
+				RedeemResponse
+				and RedeemResponse.Status == 200
+				and RedeemResponse.Data
+				and RedeemResponse.Data.success
+				and RedeemResponse.Data.data
+				and RedeemResponse.Data.data.valid
+				and integrity(RedeemResponse.Data.data.hash, "true-" .. RedeemNonce .. "-" .. secret)
 			then
 				return true, "Key redeemed and validated."
 			end
 			return false,
-				redeemError
-					or (redeemResponse and redeemResponse.Data and redeemResponse.Data.message)
+				RedeemError
+					or (RedeemResponse and RedeemResponse.Data and RedeemResponse.Data.message)
 					or "Could not redeem this key."
 		end
 		return false, "Invalid key."
@@ -1846,33 +1846,33 @@ local function createPlatoboostProvider(provider)
 	return {
 		Verify = verify,
 		Copy = function()
-			local success, link = getLink()
+			local success, link = GetLink()
 			if not success then
 				return false
 			end
-			return copyText(link)
+			return CopyText(link)
 		end,
 	}
 end
 
-local function createPandaProvider(provider)
-	local serviceId = HttpService:UrlEncode(tostring(applyAliases(provider).ServiceId or ""))
-	local hwid = HttpService:UrlEncode(tostring(provider.Identifier or getDeviceId()))
+local function CreatePandaProvider(provider)
+	local Service = HttpService:UrlEncode(tostring(ApplyAliases(provider).ServiceId or ""))
+	local hwid = HttpService:UrlEncode(tostring(provider.Identifier or GetDeviceId()))
 	local host = provider.Host or "https://pandadevelopment.net"
 	return {
 		Verify = function(key)
-			local response, errorMessage = httpRequest({
+			local response, ErrorMessage = HttpRequest({
 				Url = host
 					.. "/v2_validation?key="
 					.. HttpService:UrlEncode(key)
 					.. "&service="
-					.. serviceId
+					.. Service
 					.. "&hwid="
 					.. hwid,
 				Method = "GET",
 			})
 			if not response then
-				return false, errorMessage
+				return false, ErrorMessage
 			end
 			local data = response.Data
 			if type(data) ~= "table" then
@@ -1884,36 +1884,36 @@ local function createPandaProvider(provider)
 			return false, data.reason or data.message or "Invalid key."
 		end,
 		Copy = function()
-			local response = httpRequest({
-				Url = host .. "/getkey?service=" .. serviceId .. "&hwid=" .. hwid,
+			local response = HttpRequest({
+				Url = host .. "/getkey?service=" .. Service .. "&hwid=" .. hwid,
 				Method = "GET",
 			})
 			local link = response and response.Status == 200 and string.match(response.Body, "https?://%S+")
 			if not link then
 				return false
 			end
-			return copyText(link)
+			return CopyText(link)
 		end,
 	}
 end
 
-local luarmorLibrary = nil
+local LuarmorLibrary = nil
 
-local function createLuarmorProvider(provider)
-	local scriptId = tostring(provider.ScriptId or "")
+local function CreateLuarmorProvider(provider)
+	local ScriptId = tostring(provider.ScriptId or "")
 	return {
 		Verify = function(key)
-			if not luarmorLibrary then
+			if not LuarmorLibrary then
 				local ok, library = pcall(function()
 					return loadstring(game:HttpGet("https://sdkapi-public.luarmor.net/library.lua"))()
 				end)
 				if not ok or type(library) ~= "table" then
 					return false, "Could not load the Luarmor library."
 				end
-				luarmorLibrary = library
+				LuarmorLibrary = library
 			end
-			luarmorLibrary.script_id = scriptId
-			local ok, result = pcall(luarmorLibrary.check_key, key)
+			LuarmorLibrary.script_id = ScriptId
+			local ok, result = pcall(LuarmorLibrary.check_key, key)
 			if not ok or type(result) ~= "table" then
 				return false, "Could not connect to the key service."
 			end
@@ -1927,17 +1927,17 @@ local function createLuarmorProvider(provider)
 end
 
 local ProviderBuilders = {
-	platoboost = createPlatoboostProvider,
-	panda = createPandaProvider,
-	pandadevelopment = createPandaProvider,
-	luarmor = createLuarmorProvider,
+	platoboost = CreatePlatoboostProvider,
+	panda = CreatePandaProvider,
+	pandadevelopment = CreatePandaProvider,
+	luarmor = CreateLuarmorProvider,
 }
 
-local function buildProviders(keyConfig)
-	keyConfig = applyAliases(keyConfig)
-	local entries = keyConfig.Providers or {}
-	if keyConfig.Provider then
-		entries = { keyConfig.Provider }
+local function BuildProviders(KeyConfig)
+	KeyConfig = ApplyAliases(KeyConfig)
+	local entries = KeyConfig.Providers or {}
+	if KeyConfig.Provider then
+		entries = { KeyConfig.Provider }
 	end
 	if entries.Type then
 		entries = { entries }
@@ -1945,10 +1945,10 @@ local function buildProviders(keyConfig)
 	local providers = {}
 	for index, provider in ipairs(entries) do
 		if type(provider) == "table" then
-			local providerType = string.lower(tostring(provider.Type or ""))
+			local ProviderType = string.lower(tostring(provider.Type or ""))
 			local resolved = nil
-			if ProviderBuilders[providerType] then
-				resolved = ProviderBuilders[providerType](provider)
+			if ProviderBuilders[ProviderType] then
+				resolved = ProviderBuilders[ProviderType](provider)
 				resolved.Name = provider.Name or tostring(provider.Type)
 			elseif type(provider.Verify) == "function" then
 				resolved = {
@@ -1967,10 +1967,10 @@ local function buildProviders(keyConfig)
 	return providers
 end
 
-local saturationImage = "rbxassetid://4155801252"
-local checkerImage = "rbxassetid://14204231522"
+local SaturationImage = "rbxassetid://4155801252"
+local CheckerImage = "rbxassetid://14204231522"
 
-local function parseColor(value)
+local function ParseColor(value)
 	if typeof(value) == "Color3" then
 		return value
 	end
@@ -1983,7 +1983,7 @@ local function parseColor(value)
 	end
 	if type(value) == "table" then
 		if value.Color ~= nil then
-			return parseColor(value.Color)
+			return ParseColor(value.Color)
 		end
 		if tonumber(value.R) and tonumber(value.G) and tonumber(value.B) then
 			return Color3.fromRGB(tonumber(value.R), tonumber(value.G), tonumber(value.B))
@@ -1992,11 +1992,11 @@ local function parseColor(value)
 	return nil
 end
 
-local function createSpring(initialValue, onStep)
-	local motor = { Value = initialValue, Velocity = 0 }
-	local target = initialValue
+local function CreateSpring(InitialValue, OnStep)
+	local motor = { Value = InitialValue, Velocity = 0 }
+	local target = InitialValue
 	local frequency = 4
-	local dampingRatio = 1
+	local DampingRatio = 1
 	local connection = nil
 
 	local function stop()
@@ -2006,50 +2006,50 @@ local function createSpring(initialValue, onStep)
 		end
 	end
 
-	local function step(deltaTime)
+	local function step(DeltaTime)
 		local angular = frequency * 2 * math.pi
 		local offset = motor.Value - target
 		local velocity = motor.Velocity
-		local decay = math.exp(-dampingRatio * angular * deltaTime)
-		local newPosition, newVelocity
-		if dampingRatio == 1 then
-			newPosition = (offset * (1 + angular * deltaTime) + velocity * deltaTime) * decay + target
-			newVelocity = (velocity * (1 - angular * deltaTime) - offset * (angular * angular * deltaTime)) * decay
+		local decay = math.exp(-DampingRatio * angular * DeltaTime)
+		local NewPosition, NewVelocity
+		if DampingRatio == 1 then
+			NewPosition = (offset * (1 + angular * DeltaTime) + velocity * DeltaTime) * decay + target
+			NewVelocity = (velocity * (1 - angular * DeltaTime) - offset * (angular * angular * DeltaTime)) * decay
 		else
-			local c = math.sqrt(1 - dampingRatio * dampingRatio)
-			local i = math.cos(angular * c * deltaTime)
-			local j = math.sin(angular * c * deltaTime)
+			local c = math.sqrt(1 - DampingRatio * DampingRatio)
+			local i = math.cos(angular * c * DeltaTime)
+			local j = math.sin(angular * c * DeltaTime)
 			local z = j / c
 			local y = j / (angular * c)
-			newPosition = (offset * (i + dampingRatio * z) + velocity * y) * decay + target
-			newVelocity = (velocity * (i - z * dampingRatio) - offset * (z * angular)) * decay
+			NewPosition = (offset * (i + DampingRatio * z) + velocity * y) * decay + target
+			NewVelocity = (velocity * (i - z * DampingRatio) - offset * (z * angular)) * decay
 		end
-		return newPosition, newVelocity
+		return NewPosition, NewVelocity
 	end
 
-	function motor.SetGoal(goal, goalFrequency, goalDamping)
+	function motor.SetGoal(goal, GoalFrequency, GoalDamping)
 		if goal ~= goal or goal == math.huge or goal == -math.huge then
 			return
 		end
 		target = goal
-		frequency = goalFrequency or 4
-		dampingRatio = math.clamp(goalDamping or 1, 0.05, 1)
+		frequency = GoalFrequency or 4
+		DampingRatio = math.clamp(GoalDamping or 1, 0.05, 1)
 		if connection then
 			return
 		end
-		connection = RunService.RenderStepped:Connect(function(deltaTime)
-			if isDestroyed then
+		connection = RunService.RenderStepped:Connect(function(DeltaTime)
+			if IsDestroyed then
 				stop()
 				return
 			end
-			local position, velocity = step(deltaTime)
+			local position, velocity = step(DeltaTime)
 			if position ~= position or velocity ~= velocity then
 				position, velocity = target, 0
 			end
 			local complete = math.abs(velocity) < 0.001 and math.abs(position - target) < 0.001
 			motor.Value = complete and target or position
 			motor.Velocity = velocity
-			onStep(motor.Value)
+			OnStep(motor.Value)
 			if complete then
 				stop()
 			end
@@ -2061,13 +2061,13 @@ local function createSpring(initialValue, onStep)
 		target = value
 		motor.Value = value
 		motor.Velocity = 0
-		onStep(value)
+		OnStep(value)
 	end
 
 	return motor
 end
 
-local function createSelector(parent, x, selected, zIndex)
+local function CreateSelector(parent, x, selected, Layer)
 	local bar = Solace.Instance("Frame", {
 		Parent = parent,
 		BackgroundColor3 = Solace.Accent,
@@ -2076,64 +2076,64 @@ local function createSelector(parent, x, selected, zIndex)
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, x, 0.5, 0),
 		Size = UDim2.new(0, 4, 0, 6),
-		ZIndex = zIndex,
+		ZIndex = Layer,
 	})
 	Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 2) })
-	local sizeMotor = createSpring(6, function(value)
+	local SizeMotor = CreateSpring(6, function(value)
 		bar.Size = UDim2.new(0, 4, 0, value)
 	end)
-	local transparencyMotor = createSpring(1, function(value)
+	local TransparencyMotor = CreateSpring(1, function(value)
 		bar.BackgroundTransparency = value
 	end)
-	local selectorBar = { Instance = bar }
-	function selectorBar.Set(isSelected)
-		sizeMotor.SetGoal(isSelected and 14 or 6, 5, 0.45)
-		transparencyMotor.SetGoal(isSelected and 0 or 1, 8)
+	local SelectorBar = { Instance = bar }
+	function SelectorBar.Set(IsSelected)
+		SizeMotor.SetGoal(IsSelected and 14 or 6, 5, 0.45)
+		TransparencyMotor.SetGoal(IsSelected and 0 or 1, 8)
 	end
-	function selectorBar.Reset()
-		sizeMotor.SetInstant(6)
-		transparencyMotor.SetInstant(1)
+	function SelectorBar.Reset()
+		SizeMotor.SetInstant(6)
+		TransparencyMotor.SetInstant(1)
 	end
 	if selected then
-		selectorBar.Set(true)
+		SelectorBar.Set(true)
 	end
-	return selectorBar
+	return SelectorBar
 end
 
-local function animateOpen(frame)
-	local finalSize = frame.Size
-	local clipsDescendants = frame.ClipsDescendants
+local function AnimateOpen(frame)
+	local FinalSize = frame.Size
+	local OriginalClips = frame.ClipsDescendants
 	frame:SetAttribute("Opening", true)
 	frame.ClipsDescendants = true
-	frame.Size = UDim2.new(finalSize.X.Scale, finalSize.X.Offset, 0, 100)
+	frame.Size = UDim2.new(FinalSize.X.Scale, FinalSize.X.Offset, 0, 100)
 
-	local sizeTween = TweenService:Create(
+	local SizeTween = TweenService:Create(
 		frame,
 		TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
-		{ Size = finalSize }
+		{ Size = FinalSize }
 	)
-	trackTween(sizeTween)
-	sizeTween:Play()
-	sizeTween.Completed:Once(function()
-		frame.ClipsDescendants = clipsDescendants
+	TrackTween(SizeTween)
+	SizeTween:Play()
+	SizeTween.Completed:Once(function()
+		frame.ClipsDescendants = OriginalClips
 		frame:SetAttribute("Opening", nil)
 	end)
 end
 
-function Solace.RunKeySystem(keyConfig)
-	if type(keyConfig) ~= "table" or keyConfig.Enabled == false then
+function Solace.RunKeySystem(KeyConfig)
+	if type(KeyConfig) ~= "table" or KeyConfig.Enabled == false then
 		return true
 	end
-	keyConfig = applyAliases(keyConfig)
-	local providers = buildProviders(keyConfig)
-	local savedFolder = keyConfig.Folder or Solace.Folder .. "/Keys"
-	ensureFolder(Solace.Folder)
-	ensureFolder(savedFolder)
-	local keyPath = savedFolder .. "/" .. tostring(LocalPlayer.UserId) .. ".key"
-	local selectedProvider = 1
-	local function activeProviders()
-		if #providers > 1 and providers[selectedProvider] then
-			return { providers[selectedProvider] }
+	KeyConfig = ApplyAliases(KeyConfig)
+	local providers = BuildProviders(KeyConfig)
+	local SavedFolder = KeyConfig.Folder or Solace.Folder .. "/Keys"
+	EnsureFolder(Solace.Folder)
+	EnsureFolder(SavedFolder)
+	local KeyPath = SavedFolder .. "/" .. tostring(LocalPlayer.UserId) .. ".key"
+	local SelectedProvider = 1
+	local function ActiveProviders()
+		if #providers > 1 and providers[SelectedProvider] then
+			return { providers[SelectedProvider] }
 		end
 		return providers
 	end
@@ -2143,25 +2143,25 @@ function Solace.RunKeySystem(keyConfig)
 		if key == "" then
 			return false, "Enter a key to continue."
 		end
-		if type(keyConfig.KeyValidator) == "function" then
-			local ok, valid, message = pcall(keyConfig.KeyValidator, key)
+		if type(KeyConfig.KeyValidator) == "function" then
+			local ok, valid, message = pcall(KeyConfig.KeyValidator, key)
 			if not ok then
 				return false, tostring(valid)
 			end
 			return valid == true, message or (valid == true and "Key validated." or "Invalid key.")
 		end
 		if #candidates > 0 then
-			local lastMessage = "Invalid key."
+			local LastMessage = "Invalid key."
 			for _, provider in ipairs(candidates) do
 				local ok, valid, message = pcall(provider.Verify, key)
 				if ok and valid then
 					return true, message or "Key validated."
 				end
-				lastMessage = ok and (message or lastMessage) or tostring(valid)
+				LastMessage = ok and (message or LastMessage) or tostring(valid)
 			end
-			return false, lastMessage
+			return false, LastMessage
 		end
-		local configured = keyConfig.Key
+		local configured = KeyConfig.Key
 		if type(configured) == "table" then
 			for _, value in ipairs(configured) do
 				if tostring(value) == key then
@@ -2175,32 +2175,32 @@ function Solace.RunKeySystem(keyConfig)
 		end
 		return false, "Invalid key."
 	end
-	if keyConfig.SaveKey then
-		local savedKey = readFile(keyPath)
-		if savedKey then
-			local valid = validate(savedKey)
+	if KeyConfig.SaveKey then
+		local SavedKey = ReadFile(KeyPath)
+		if SavedKey then
+			local valid = validate(SavedKey)
 			if valid then
 				return true
 			end
-			deleteFile(keyPath)
+			DeleteFile(KeyPath)
 		end
 	end
-	local parent = getGuiParent()
-	local keyGui = Solace.Instance("ScreenGui", {
+	local parent = GetGuiParent()
+	local KeyGui = Solace.Instance("ScreenGui", {
 		Name = "KeySystem",
 		Parent = parent,
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		ZIndexBehavior = Enum.ZIndexBehavior.Global,
 	})
-	local keyTitle = keyConfig.Title
-	if keyTitle == nil then
-		keyTitle = "Key System"
+	local KeyTitle = KeyConfig.Title
+	if KeyTitle == nil then
+		KeyTitle = "Key System"
 	end
-	local hasProviderChoice = #providers > 1
+	local HasProviderChoice = #providers > 1
 	local panel = Solace.Instance("Frame", {
-		Parent = keyGui,
-		Size = UDim2.new(0, 410, 0, hasProviderChoice and 250 or 210),
+		Parent = KeyGui,
+		Size = UDim2.new(0, 410, 0, HasProviderChoice and 250 or 210),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = Solace.BackgroundColor,
@@ -2227,7 +2227,7 @@ function Solace.RunKeySystem(keyConfig)
 		Size = UDim2.new(1, 0, 0, 26),
 		BackgroundTransparency = 1,
 		FontFace = Solace.BoldFont,
-		Text = tostring(keyTitle),
+		Text = tostring(KeyTitle),
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextSize = 21,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -2238,14 +2238,14 @@ function Solace.RunKeySystem(keyConfig)
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundTransparency = 1,
 		FontFace = Solace.Font,
-		Text = keyConfig.Description or "Enter your key to continue.",
+		Text = KeyConfig.Description or "Enter your key to continue.",
 		TextColor3 = Color3.fromRGB(185, 185, 185),
 		TextSize = 14,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 2,
 	})
-	local inputFrame = Solace.Instance("Frame", {
+	local InputFrame = Solace.Instance("Frame", {
 		Parent = panel,
 		BackgroundColor3 = Solace.ElementColor,
 		BackgroundTransparency = 0.55,
@@ -2255,11 +2255,11 @@ function Solace.RunKeySystem(keyConfig)
 		LayoutOrder = 5,
 	})
 	Solace.Instance("UICorner", {
-		Parent = inputFrame,
+		Parent = InputFrame,
 		CornerRadius = UDim.new(0, 8),
 	})
-	local inputAccent = Solace.Instance("Frame", {
-		Parent = inputFrame,
+	local InputLine = Solace.Instance("Frame", {
+		Parent = InputFrame,
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
@@ -2268,15 +2268,15 @@ function Solace.RunKeySystem(keyConfig)
 		ZIndex = 4,
 	})
 	Solace.Instance("UIGradient", {
-		Parent = inputAccent,
+		Parent = InputLine,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+			ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 			ColorSequenceKeypoint.new(0.5, Solace.Accent),
-			ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
+			ColorSequenceKeypoint.new(1, DarkenColor(Solace.Accent)),
 		}),
 	})
 	Solace.Instance("ImageLabel", {
-		Parent = inputFrame,
+		Parent = InputFrame,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(0, 20, 0, 20),
 		Position = UDim2.new(0, 8, 0.5, -10),
@@ -2285,7 +2285,7 @@ function Solace.RunKeySystem(keyConfig)
 		ZIndex = 5,
 	})
 	local input = Solace.Instance("TextBox", {
-		Parent = inputFrame,
+		Parent = InputFrame,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -42, 1, -6),
 		Position = UDim2.new(0, 34, 0, 3),
@@ -2318,7 +2318,7 @@ function Solace.RunKeySystem(keyConfig)
 		"Frame",
 		{ Parent = panel, Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, LayoutOrder = 7 }
 	)
-	local getButton = Solace.Instance("TextButton", {
+	local GetButton = Solace.Instance("TextButton", {
 		Parent = actions,
 		Size = UDim2.new(0.48, 0, 1, 0),
 		BackgroundColor3 = Solace.Accent,
@@ -2343,14 +2343,14 @@ function Solace.RunKeySystem(keyConfig)
 		TextSize = 14,
 		AutoButtonColor = false,
 	})
-	Solace.Instance("UICorner", { Parent = getButton, CornerRadius = UDim.new(0, 7) })
+	Solace.Instance("UICorner", { Parent = GetButton, CornerRadius = UDim.new(0, 7) })
 	Solace.Instance("UICorner", { Parent = submit, CornerRadius = UDim.new(0, 7) })
 	local accepted = false
 	local validating = false
-	if hasProviderChoice then
-		local function providerIcon(provider)
+	if HasProviderChoice then
+		local function ProviderIcon(provider)
 			if type(provider.Icon) == "string" and string.find(provider.Icon, "%w$") then
-				return getIcon(provider.Icon)
+				return GetIcon(provider.Icon)
 			end
 			return nil
 		end
@@ -2367,7 +2367,7 @@ function Solace.RunKeySystem(keyConfig)
 			ZIndex = 3,
 		})
 		Solace.Instance("UICorner", { Parent = selector, CornerRadius = UDim.new(0, 8) })
-		local selectorIcon = Solace.Instance("ImageLabel", {
+		local SelectorIcon = Solace.Instance("ImageLabel", {
 			Parent = selector,
 			Size = UDim2.new(0, 20, 0, 20),
 			Position = UDim2.new(0, 8, 0.5, -10),
@@ -2375,7 +2375,7 @@ function Solace.RunKeySystem(keyConfig)
 			ScaleType = Enum.ScaleType.Fit,
 			ZIndex = 4,
 		})
-		local selectorText = Solace.Instance("TextLabel", {
+		local SelectorText = Solace.Instance("TextLabel", {
 			Parent = selector,
 			Size = UDim2.new(1, -60, 1, 0),
 			BackgroundTransparency = 1,
@@ -2386,7 +2386,7 @@ function Solace.RunKeySystem(keyConfig)
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 4,
 		})
-		local selectorArrow = Solace.Instance("ImageLabel", {
+		local SelectorArrow = Solace.Instance("ImageLabel", {
 			Parent = selector,
 			Size = UDim2.new(0, 16, 0, 16),
 			Position = UDim2.new(1, -24, 0.5, -8),
@@ -2396,7 +2396,7 @@ function Solace.RunKeySystem(keyConfig)
 			ZIndex = 4,
 		})
 
-		local rowHeight = 32
+		local RowHeight = 32
 		local list = Solace.Instance("ScrollingFrame", {
 			Parent = panel,
 			Size = UDim2.new(1, 0, 0, 112),
@@ -2416,13 +2416,13 @@ function Solace.RunKeySystem(keyConfig)
 		})
 
 		local rows = {}
-		local isListOpen = false
-		local tweenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		local IsListOpen = false
+		local Info = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-		local function setListOpen(open)
-			isListOpen = open
-			TweenService:Create(selectorArrow, tweenInfo, { Rotation = open and 90 or 0 }):Play()
-			inputFrame.Visible = not open
+		local function SetListOpen(open)
+			IsListOpen = open
+			TweenService:Create(SelectorArrow, Info, { Rotation = open and 90 or 0 }):Play()
+			InputFrame.Visible = not open
 			status.Visible = not open
 			actions.Visible = not open
 			list.Visible = open
@@ -2430,7 +2430,7 @@ function Solace.RunKeySystem(keyConfig)
 				list.CanvasPosition = Vector2.zero
 				for index, row in ipairs(rows) do
 					row.Bar.Reset()
-					row.Bar.Set(index == selectedProvider)
+					row.Bar.Set(index == SelectedProvider)
 					row.Label.TextTransparency = 1
 					TweenService:Create(
 						row.Label,
@@ -2441,27 +2441,27 @@ function Solace.RunKeySystem(keyConfig)
 			end
 		end
 
-		local function refreshProviders()
-			local provider = providers[selectedProvider]
-			local icon = providerIcon(provider)
-			selectorIcon.Image = icon or ""
-			selectorIcon.Visible = icon ~= nil
-			selectorText.Position = UDim2.new(0, icon and 34 or 10, 0, 0)
-			selectorText.Text = tostring(provider.Name)
+		local function RefreshProviders()
+			local provider = providers[SelectedProvider]
+			local icon = ProviderIcon(provider)
+			SelectorIcon.Image = icon or ""
+			SelectorIcon.Visible = icon ~= nil
+			SelectorText.Position = UDim2.new(0, icon and 34 or 10, 0, 0)
+			SelectorText.Text = tostring(provider.Name)
 			for index, row in ipairs(rows) do
-				local selected = index == selectedProvider
+				local selected = index == SelectedProvider
 				row.Bar.Set(selected)
-				TweenService:Create(row.Label, tweenInfo, {
+				TweenService:Create(row.Label, Info, {
 					TextColor3 = selected and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(185, 185, 185),
 				}):Play()
 			end
 		end
 
 		for index, provider in ipairs(providers) do
-			local icon = providerIcon(provider)
+			local icon = ProviderIcon(provider)
 			local row = Solace.Instance("TextButton", {
 				Parent = list,
-				Size = UDim2.new(1, 0, 0, rowHeight),
+				Size = UDim2.new(1, 0, 0, RowHeight),
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 0.55,
 				BorderSizePixel = 0,
@@ -2495,42 +2495,42 @@ function Solace.RunKeySystem(keyConfig)
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 5,
 			})
-			rows[index] = { Button = row, Label = label, Bar = createSelector(row, 0, index == selectedProvider, 5) }
-			trackConnection(row.MouseButton1Click:Connect(function()
+			rows[index] = { Button = row, Label = label, Bar = CreateSelector(row, 0, index == SelectedProvider, 5) }
+			TrackConnection(row.MouseButton1Click:Connect(function()
 				if validating then
 					return
 				end
-				if selectedProvider ~= index then
-					selectedProvider = index
+				if SelectedProvider ~= index then
+					SelectedProvider = index
 					status.Text = ""
-					refreshProviders()
+					RefreshProviders()
 				end
 				task.delay(0.3, function()
-					if isListOpen then
-						setListOpen(false)
+					if IsListOpen then
+						SetListOpen(false)
 					end
 				end)
 			end))
 		end
 
-		trackConnection(selector.MouseButton1Click:Connect(function()
+		TrackConnection(selector.MouseButton1Click:Connect(function()
 			if validating then
 				return
 			end
-			setListOpen(not isListOpen)
+			SetListOpen(not IsListOpen)
 		end))
-		refreshProviders()
+		RefreshProviders()
 	end
 
-	local isDraggingKey = false
-	local dragStartKey = nil
-	local startPosKey = nil
-	local dragConnections = {}
-	local function trackDrag(c)
-		table.insert(dragConnections, c)
-		return trackConnection(c)
+	local IsDraggingKey = false
+	local DragStartKey = nil
+	local StartPosKey = nil
+	local DragConnections = {}
+	local function TrackDrag(c)
+		table.insert(DragConnections, c)
+		return TrackConnection(c)
 	end
-	trackDrag(panel.InputBegan:Connect(function(input)
+	TrackDrag(panel.InputBegan:Connect(function(input)
 		if
 			not panel:GetAttribute("Opening")
 			and (
@@ -2538,52 +2538,52 @@ function Solace.RunKeySystem(keyConfig)
 				or input.UserInputType == Enum.UserInputType.Touch
 			)
 		then
-			isDraggingKey = true
-			dragStartKey = input.Position
-			startPosKey = panel.Position
+			IsDraggingKey = true
+			DragStartKey = input.Position
+			StartPosKey = panel.Position
 		end
 	end))
-	trackDrag(UserInputService.InputChanged:Connect(function(input)
+	TrackDrag(UserInputService.InputChanged:Connect(function(input)
 		if
-			isDraggingKey
+			IsDraggingKey
 			and (
 				input.UserInputType == Enum.UserInputType.MouseMovement
 				or input.UserInputType == Enum.UserInputType.Touch
 			)
 		then
-			local delta = input.Position - dragStartKey
+			local delta = input.Position - DragStartKey
 			panel.Position = UDim2.new(
-				startPosKey.X.Scale,
-				startPosKey.X.Offset + delta.X,
-				startPosKey.Y.Scale,
-				startPosKey.Y.Offset + delta.Y
+				StartPosKey.X.Scale,
+				StartPosKey.X.Offset + delta.X,
+				StartPosKey.Y.Scale,
+				StartPosKey.Y.Offset + delta.Y
 			)
 		end
 	end))
-	trackDrag(UserInputService.InputEnded:Connect(function(input)
+	TrackDrag(UserInputService.InputEnded:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
 		then
-			isDraggingKey = false
+			IsDraggingKey = false
 		end
 	end))
-	trackConnection(getButton.MouseButton1Click:Connect(function()
+	TrackConnection(GetButton.MouseButton1Click:Connect(function()
 		local copied = false
-		for _, provider in ipairs(activeProviders()) do
+		for _, provider in ipairs(ActiveProviders()) do
 			if provider.Copy then
 				local ok, result = pcall(provider.Copy)
 				copied = ok and result == true
 			end
 			if not copied and provider.URL then
-				copied = copyText(provider.URL)
+				copied = CopyText(provider.URL)
 			end
 			if copied then
 				break
 			end
 		end
-		if not copied and keyConfig.URL then
-			copied = copyText(keyConfig.URL)
+		if not copied and KeyConfig.URL then
+			copied = CopyText(KeyConfig.URL)
 		end
 		if copied then
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
@@ -2593,18 +2593,18 @@ function Solace.RunKeySystem(keyConfig)
 			status.Text = "No key link has been configured."
 		end
 	end))
-	trackConnection(submit.MouseButton1Click:Connect(function()
+	TrackConnection(submit.MouseButton1Click:Connect(function()
 		if validating then
 			return
 		end
 		validating = true
 		status.TextColor3 = Color3.fromRGB(185, 185, 185)
 		status.Text = "Validating..."
-		local valid, message = validate(input.Text, activeProviders())
+		local valid, message = validate(input.Text, ActiveProviders())
 		if valid then
 			accepted = true
-			if keyConfig.SaveKey then
-				writeFile(keyPath, tostring(input.Text))
+			if KeyConfig.SaveKey then
+				WriteFile(KeyPath, tostring(input.Text))
 			end
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
 			status.Text = message or "Key validated."
@@ -2614,26 +2614,26 @@ function Solace.RunKeySystem(keyConfig)
 		end
 		validating = false
 	end))
-	animateOpen(panel)
-	while keyGui.Parent and not accepted and not isDestroyed do
+	AnimateOpen(panel)
+	while KeyGui.Parent and not accepted and not IsDestroyed do
 		task.wait(0.05)
 	end
-	for _, c in ipairs(dragConnections) do
+	for _, c in ipairs(DragConnections) do
 		if c and c.Connected then
 			c:Disconnect()
 		end
 	end
-	if keyGui and keyGui.Parent then
-		keyGui:Destroy()
+	if KeyGui and KeyGui.Parent then
+		KeyGui:Destroy()
 	end
 	return accepted
 end
 
 function Solace.Notify(config)
 	config = type(config) == "table" and config or {}
-	local parent = getGuiParent()
+	local parent = GetGuiParent()
 	Solace.NotificationCount = Solace.NotificationCount + 1
-	local notificationId = Solace.NotificationCount
+	local NotificationId = Solace.NotificationCount
 
 	local NotificationHolder = Solace.Instance("ScreenGui", {
 		Name = "Notification",
@@ -2644,29 +2644,29 @@ function Solace.Notify(config)
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 	})
 
-	local titleText = config.Name or config.Title or "Notification"
-	local contentText = config.Description or config.Content or "Content"
+	local TitleText = config.Name or config.Title or "Notification"
+	local ContentText = config.Description or config.Content or "Content"
 
-	local notificationWidth = 240
-	local notificationHeight = 76
+	local NotificationWidth = 240
+	local NotificationHeight = 76
 
 	local Notification = Solace.Instance("Frame", {
 		Parent = NotificationHolder,
 		BackgroundColor3 = Solace.BackgroundColor:Lerp(Color3.new(1, 1, 1), 0.04),
 		BackgroundTransparency = Solace.Transparency,
 		BorderSizePixel = 0,
-		Size = UDim2.new(0, notificationWidth, 0, notificationHeight),
-		Position = UDim2.new(1, notificationWidth + 20, 1, -notificationHeight - 10),
+		Size = UDim2.new(0, NotificationWidth, 0, NotificationHeight),
+		Position = UDim2.new(1, NotificationWidth + 20, 1, -NotificationHeight - 10),
 		ZIndex = 100,
 	})
 
-	local targetPosition = UDim2.new(1, -notificationWidth - 15, 1, -notificationHeight - 10)
-	local entryInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local entryTween = TweenService:Create(Notification, entryInfo, {
-		Position = targetPosition,
+	local TargetPosition = UDim2.new(1, -NotificationWidth - 15, 1, -NotificationHeight - 10)
+	local EntryInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local EntryTween = TweenService:Create(Notification, EntryInfo, {
+		Position = TargetPosition,
 	})
-	trackTween(entryTween)
-	entryTween:Play()
+	TrackTween(EntryTween)
+	EntryTween:Play()
 
 	Solace.Instance("UICorner", {
 		Parent = Notification,
@@ -2679,7 +2679,7 @@ function Solace.Notify(config)
 		Size = UDim2.new(1, -24, 0, 18),
 		Position = UDim2.new(0, 12, 0, 11),
 		FontFace = Solace.Font,
-		Text = titleText,
+		Text = TitleText,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextSize = 14,
 		TextWrapped = false,
@@ -2695,7 +2695,7 @@ function Solace.Notify(config)
 		Size = UDim2.new(1, -24, 0, 30),
 		Position = UDim2.new(0, 12, 0, 31),
 		FontFace = Solace.Font,
-		Text = contentText,
+		Text = ContentText,
 		TextColor3 = Color3.fromRGB(160, 160, 160),
 		TextSize = 13,
 		TextWrapped = true,
@@ -2710,7 +2710,7 @@ function Solace.Notify(config)
 		BackgroundColor3 = Solace.ElementColor,
 		BackgroundTransparency = Solace.ElementTransparency,
 		Size = UDim2.new(1, -24, 0, 3),
-		Position = UDim2.new(0, 12, 0, notificationHeight - 10),
+		Position = UDim2.new(0, 12, 0, NotificationHeight - 10),
 		ZIndex = 101,
 		BorderSizePixel = 0,
 	})
@@ -2734,28 +2734,28 @@ function Solace.Notify(config)
 	})
 
 	table.insert(Solace.Notifications, {
-		Id = notificationId,
+		Id = NotificationId,
 		Frame = Notification,
 		Holder = NotificationHolder,
 	})
 
 	Solace.LayoutNotifications()
 
-	local function closeNotification()
-		if not isDestroyed then
-			local exitInfo = TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
-			local exitTween = TweenService:Create(Notification, exitInfo, {
+	local function CloseNotification()
+		if not IsDestroyed then
+			local ExitInfo = TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+			local ExitTween = TweenService:Create(Notification, ExitInfo, {
 				Position = UDim2.new(
 					1,
-					notificationWidth + 20,
+					NotificationWidth + 20,
 					Notification.Position.Y.Scale,
 					Notification.Position.Y.Offset
 				),
 			})
-			trackTween(exitTween)
-			exitTween:Play()
+			TrackTween(ExitTween)
+			ExitTween:Play()
 
-			Solace.RemoveNotification(notificationId)
+			Solace.RemoveNotification(NotificationId)
 
 			task.wait(0.5)
 			if NotificationHolder and NotificationHolder.Parent then
@@ -2765,44 +2765,44 @@ function Solace.Notify(config)
 	end
 
 	if config.Duration then
-		local progressInfo = TweenInfo.new(config.Duration, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
-		local progressTween = TweenService:Create(ProgressFill, progressInfo, {
+		local ProgressInfo = TweenInfo.new(config.Duration, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+		local ProgressTween = TweenService:Create(ProgressFill, ProgressInfo, {
 			Size = UDim2.new(1, 0, 1, 0),
 		})
-		trackTween(progressTween)
-		progressTween:Play()
+		TrackTween(ProgressTween)
+		ProgressTween:Play()
 
 		task.delay(config.Duration, function()
-			closeNotification()
+			CloseNotification()
 		end)
 	end
 end
 
 function Solace.Destroy()
-	if isDestroyed then
+	if IsDestroyed then
 		return
 	end
-	isDestroyed = true
+	IsDestroyed = true
 	if getgenv().Solace == Solace then
 		getgenv().Solace = nil
 	end
 
 	Solace.SaveSize()
 	Solace.SaveScale()
-	for _, c in ipairs(trackedConnections) do
+	for _, c in ipairs(TrackedConnections) do
 		if c and c.Connected then
 			c:Disconnect()
 		end
 	end
-	for t in pairs(trackedTweens) do
+	for t in pairs(TrackedTweens) do
 		t:Cancel()
 	end
-	trackedConnections = {}
-	table.clear(trackedTweens)
+	TrackedConnections = {}
+	table.clear(TrackedTweens)
 
-	for _, notificationData in ipairs(Solace.Notifications) do
-		if notificationData.Holder and notificationData.Holder.Parent then
-			notificationData.Holder:Destroy()
+	for _, NotificationData in ipairs(Solace.Notifications) do
+		if NotificationData.Holder and NotificationData.Holder.Parent then
+			NotificationData.Holder:Destroy()
 		end
 	end
 
@@ -2817,8 +2817,8 @@ function Solace.Destroy()
 end
 
 function Solace.Create(config)
-	config = applyAliases(config)
-	isDestroyed = false
+	config = ApplyAliases(config)
+	IsDestroyed = false
 
 	if config.ConfigFolder then
 		Solace.Folder = config.ConfigFolder
@@ -2849,13 +2849,13 @@ function Solace.Create(config)
 	Solace.LoadSize()
 	Solace.LoadScale()
 
-	local keyAuthorized = Solace.RunKeySystem(config.KeySystem)
-	if not keyAuthorized then
+	local KeyAuthorized = Solace.RunKeySystem(config.KeySystem)
+	if not KeyAuthorized then
 		Solace.Destroy()
 		return nil
 	end
 
-	local parent = getGuiParent()
+	local parent = GetGuiParent()
 	local ProtectGui = protectgui or (syn and syn.protect_gui) or function() end
 
 	local SolaceUI = Solace.Instance("ScreenGui", {
@@ -2868,13 +2868,13 @@ function Solace.Create(config)
 	})
 	Solace.Gui = SolaceUI
 
-	local canProtect = getrawmetatable ~= nil
+	local CanProtect = getrawmetatable ~= nil
 		and setreadonly ~= nil
 		and newcclosure ~= nil
 		and getnamecallmethod ~= nil
 		and checkcaller ~= nil
 
-	if canProtect then
+	if CanProtect then
 		local mt = getrawmetatable(game)
 		local old = mt.__namecall
 		setreadonly(mt, false)
@@ -2890,10 +2890,10 @@ function Solace.Create(config)
 		setreadonly(mt, true)
 	end
 
-	local savedWidth = Solace.SavedSize.Width or Solace.DefaultSize.Width
-	local savedHeight = Solace.SavedSize.Height or Solace.DefaultSize.Height
+	local SavedWidth = Solace.SavedSize.Width or Solace.DefaultSize.Width
+	local SavedHeight = Solace.SavedSize.Height or Solace.DefaultSize.Height
 
-	local uiSize = UDim2.new(0, savedWidth, 0, savedHeight)
+	local UiSize = UDim2.new(0, SavedWidth, 0, SavedHeight)
 
 	local Main = Solace.Instance("Frame", {
 		Parent = SolaceUI,
@@ -2901,7 +2901,7 @@ function Solace.Create(config)
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 		BackgroundTransparency = Solace.Transparency,
 		BorderSizePixel = 0,
-		Size = uiSize,
+		Size = UiSize,
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Active = true,
@@ -2938,14 +2938,14 @@ function Solace.Create(config)
 		})
 	end
 
-	local isDraggingMain = false
-	local dragStartMain = nil
-	local startPosMain = nil
+	local IsDraggingMain = false
+	local DragStartMain = nil
+	local StartPosMain = nil
 
 	task.defer(function()
 		ProtectGui(SolaceUI)
 		SolaceUI.Parent = parent
-		animateOpen(Main)
+		AnimateOpen(Main)
 	end)
 
 	local ResizeHandle = Solace.Instance("ImageButton", {
@@ -2959,11 +2959,11 @@ function Solace.Create(config)
 		AutoButtonColor = false,
 	})
 
-	local isResizing = false
-	local startSize = uiSize
-	local startPos = Vector2.zero
+	local IsResizing = false
+	local StartSize = UiSize
+	local StartPos = Vector2.zero
 
-	trackConnection(ResizeHandle.InputBegan:Connect(function(input)
+	TrackConnection(ResizeHandle.InputBegan:Connect(function(input)
 		if
 			not Main:GetAttribute("Opening")
 			and (
@@ -2971,25 +2971,25 @@ function Solace.Create(config)
 				or input.UserInputType == Enum.UserInputType.Touch
 			)
 		then
-			isResizing = true
-			startSize = Main.Size
-			startPos = Vector2.new(input.Position.X, input.Position.Y)
-			local endConnection
-			endConnection = trackConnection(input.Changed:Connect(function()
+			IsResizing = true
+			StartSize = Main.Size
+			StartPos = Vector2.new(input.Position.X, input.Position.Y)
+			local EndConnection
+			EndConnection = TrackConnection(input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
-					isResizing = false
+					IsResizing = false
 					Solace.SaveSize()
-					if endConnection and endConnection.Connected then
-						endConnection:Disconnect()
+					if EndConnection and EndConnection.Connected then
+						EndConnection:Disconnect()
 					end
 				end
 			end))
 		end
 	end))
 
-	trackConnection(UserInputService.InputChanged:Connect(function(input)
+	TrackConnection(UserInputService.InputChanged:Connect(function(input)
 		if
-			isResizing
+			IsResizing
 			and (
 				input.UserInputType == Enum.UserInputType.MouseMovement
 				or input.UserInputType == Enum.UserInputType.Touch
@@ -2998,20 +2998,20 @@ function Solace.Create(config)
 			if Solace.DraggingSlider then
 				return
 			end
-			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
-			local delta = (currentPos - startPos) / MainUIScale.Scale
+			local CurrentPos = Vector2.new(input.Position.X, input.Position.Y)
+			local delta = (CurrentPos - StartPos) / MainUIScale.Scale
 
-			local newWidth, newHeight = Solace.ClampSize(startSize.X.Offset + delta.X, startSize.Y.Offset + delta.Y)
+			local NewWidth, NewHeight = Solace.ClampSize(StartSize.X.Offset + delta.X, StartSize.Y.Offset + delta.Y)
 
-			Main.Size = UDim2.new(0, newWidth, 0, newHeight)
+			Main.Size = UDim2.new(0, NewWidth, 0, NewHeight)
 
-			Solace.SavedSize.Width = newWidth
-			Solace.SavedSize.Height = newHeight
+			Solace.SavedSize.Width = NewWidth
+			Solace.SavedSize.Height = NewHeight
 		end
 	end))
 
-	local function makeDraggable(frame)
-		trackConnection(frame.InputBegan:Connect(function(input)
+	local function MakeDraggable(frame)
+		TrackConnection(frame.InputBegan:Connect(function(input)
 			if
 				not Main:GetAttribute("Opening")
 				and (
@@ -3019,9 +3019,9 @@ function Solace.Create(config)
 					or input.UserInputType == Enum.UserInputType.Touch
 				)
 			then
-				isDraggingMain = true
-				dragStartMain = input.Position
-				startPosMain = Main.Position
+				IsDraggingMain = true
+				DragStartMain = input.Position
+				StartPosMain = Main.Position
 			end
 		end))
 	end
@@ -3043,33 +3043,33 @@ function Solace.Create(config)
 		CornerRadius = UDim.new(0, 16),
 	})
 
-	makeDraggable(TopBar)
+	MakeDraggable(TopBar)
 
-	trackConnection(UserInputService.InputChanged:Connect(function(input)
+	TrackConnection(UserInputService.InputChanged:Connect(function(input)
 		if
-			isDraggingMain
+			IsDraggingMain
 			and (
 				input.UserInputType == Enum.UserInputType.MouseMovement
 				or input.UserInputType == Enum.UserInputType.Touch
 			)
 		then
-			local delta = input.Position - dragStartMain
+			local delta = input.Position - DragStartMain
 			Main.Position = UDim2.new(
-				startPosMain.X.Scale,
-				startPosMain.X.Offset + delta.X,
-				startPosMain.Y.Scale,
-				startPosMain.Y.Offset + delta.Y
+				StartPosMain.X.Scale,
+				StartPosMain.X.Offset + delta.X,
+				StartPosMain.Y.Scale,
+				StartPosMain.Y.Offset + delta.Y
 			)
 		end
 	end))
 
-	trackConnection(UserInputService.InputEnded:Connect(function(input)
+	TrackConnection(UserInputService.InputEnded:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
 		then
-			if isDraggingMain then
-				isDraggingMain = false
+			if IsDraggingMain then
+				IsDraggingMain = false
 			end
 		end
 	end))
@@ -3084,13 +3084,13 @@ function Solace.Create(config)
 		ZIndex = 2,
 	})
 
-	local titleOffset = 12
+	local TitleOffset = 12
 
 	local TitleRow = Solace.Instance("Frame", {
 		Parent = TopBar,
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, titleOffset, 0, 0),
-		Size = UDim2.new(1, -titleOffset, 1, 0),
+		Position = UDim2.new(0, TitleOffset, 0, 0),
+		Size = UDim2.new(1, -TitleOffset, 1, 0),
 		ZIndex = 2,
 	})
 
@@ -3145,7 +3145,7 @@ function Solace.Create(config)
 		Active = true,
 	})
 	TabsBar.Name = "Sidebar"
-	makeDraggable(TabsBar)
+	MakeDraggable(TabsBar)
 
 	local ProfileFrame = Solace.Instance("Frame", {
 		Parent = TabsBar,
@@ -3312,9 +3312,9 @@ function Solace.Create(config)
 	Solace.Instance("UIGradient", {
 		Parent = SearchAccent,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+			ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 			ColorSequenceKeypoint.new(0.5, Solace.Accent),
-			ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
+			ColorSequenceKeypoint.new(1, DarkenColor(Solace.Accent)),
 		}),
 	})
 
@@ -3350,7 +3350,7 @@ function Solace.Create(config)
 	local Window = {}
 	local Tabs = {}
 	local CurrentTab = nil
-	local tabOrder = 0
+	local TabOrder = 0
 	local DefaultTab = nil
 	local TabScroll = {}
 	local DropdownScroll = {}
@@ -3363,13 +3363,13 @@ function Solace.Create(config)
 		return (tab.Button.AbsolutePosition.Y - SelectorClip.AbsolutePosition.Y) / MainUIScale.Scale
 	end
 
-	local StretchSpring = createSpring(0, function(value)
+	local StretchSpring = CreateSpring(0, function(value)
 		TabSelector.Size = UDim2.new(0, 4, 0, value)
 	end)
 
-	local lastSelectorY = 0
-	local lastSelectorTime = 0
-	local SelectorSpring = createSpring(0, function(value)
+	local LastSelectorY = 0
+	local LastSelectorTime = 0
+	local SelectorSpring = CreateSpring(0, function(value)
 		local tab = CurrentTab and Tabs[CurrentTab]
 		local x = 4
 		if tab then
@@ -3377,33 +3377,33 @@ function Solace.Create(config)
 		end
 		TabSelector.Position = UDim2.new(0, x, 0, value + 18)
 		local now = tick()
-		local deltaTime = math.max(now - lastSelectorTime, 1 / 240)
-		StretchSpring.SetGoal((math.abs(value - lastSelectorY) / (deltaTime * 60)) + 16)
-		lastSelectorY = value
-		lastSelectorTime = now
+		local DeltaTime = math.max(now - LastSelectorTime, 1 / 240)
+		StretchSpring.SetGoal((math.abs(value - LastSelectorY) / (DeltaTime * 60)) + 16)
+		LastSelectorY = value
+		LastSelectorTime = now
 	end)
 
 	local function SnapSelector()
-		lastSelectorY = GetTabOffset() + 16
-		lastSelectorTime = 0
+		LastSelectorY = GetTabOffset() + 16
+		LastSelectorTime = 0
 		SelectorSpring.SetInstant(GetTabOffset())
 	end
 
-	trackConnection(TabHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(SnapSelector))
-	trackConnection(MainUIScale:GetPropertyChangedSignal("Scale"):Connect(SnapSelector))
+	TrackConnection(TabHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(SnapSelector))
+	TrackConnection(MainUIScale:GetPropertyChangedSignal("Scale"):Connect(SnapSelector))
 
 	local function SearchTab(query)
 		if not CurrentTab or not Tabs[CurrentTab] then
 			return
 		end
-		local lowerQuery = string.lower(query)
+		local LowerQuery = string.lower(query)
 		local elements = Tabs[CurrentTab].Elements
 
-		for _, closeDropdown in ipairs(Tabs[CurrentTab].DropdownClosers or {}) do
-			closeDropdown()
+		for _, CloseDropdown in ipairs(Tabs[CurrentTab].DropdownClosers or {}) do
+			CloseDropdown()
 		end
 
-		if lowerQuery == "" then
+		if LowerQuery == "" then
 			for _, element in ipairs(elements) do
 				if element.Instance and element.Instance.Parent then
 					element.Instance.Visible = true
@@ -3417,15 +3417,15 @@ function Solace.Create(config)
 			if element.Type == "Section" then
 				visibility[i] = false
 			else
-				visibility[i] = string.find(string.lower(tostring(element.Name or "")), lowerQuery, 1, true) ~= nil
+				visibility[i] = string.find(string.lower(tostring(element.Name or "")), LowerQuery, 1, true) ~= nil
 			end
 		end
 
 		for i, element in ipairs(elements) do
 			if element.Type == "Section" then
-				local sectionMatches = string.find(string.lower(tostring(element.Name or "")), lowerQuery, 1, true)
+				local SectionMatches = string.find(string.lower(tostring(element.Name or "")), LowerQuery, 1, true)
 					~= nil
-				if sectionMatches then
+				if SectionMatches then
 					visibility[i] = true
 					for j = i + 1, #elements do
 						if elements[j].Type == "Section" then
@@ -3434,17 +3434,17 @@ function Solace.Create(config)
 						visibility[j] = true
 					end
 				else
-					local hasVisibleChild = false
+					local HasVisibleChild = false
 					for j = i + 1, #elements do
 						if elements[j].Type == "Section" then
 							break
 						end
 						if visibility[j] then
-							hasVisibleChild = true
+							HasVisibleChild = true
 							break
 						end
 					end
-					visibility[i] = hasVisibleChild
+					visibility[i] = HasVisibleChild
 				end
 			end
 		end
@@ -3456,11 +3456,11 @@ function Solace.Create(config)
 		end
 	end
 
-	trackConnection(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	TrackConnection(SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		SearchTab(SearchBox.Text)
 	end))
 
-	trackConnection(SearchBox.InputBegan:Connect(function(input)
+	TrackConnection(SearchBox.InputBegan:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.Touch
 			or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -3482,8 +3482,8 @@ function Solace.Create(config)
 	})
 	Content.Name = "Content"
 
-	trackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed or UserInputService:GetFocusedTextBox() then
+	TrackConnection(UserInputService.InputBegan:Connect(function(input, GameProcessed)
+		if GameProcessed or UserInputService:GetFocusedTextBox() then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.LeftAlt then
@@ -3491,22 +3491,22 @@ function Solace.Create(config)
 		end
 	end))
 
-	local function RefreshSliders(tabIndex)
-		if Tabs[tabIndex] and Tabs[tabIndex].Elements then
-			for _, elementData in ipairs(Tabs[tabIndex].Elements) do
-				if elementData.Type == "Slider" then
-					local slider = elementData.Instance
-					local fillBar = slider:FindFirstChild("Track") and slider.Track:FindFirstChild("Fill")
+	local function RefreshSliders(TabIndex)
+		if Tabs[TabIndex] and Tabs[TabIndex].Elements then
+			for _, ElementData in ipairs(Tabs[TabIndex].Elements) do
+				if ElementData.Type == "Slider" then
+					local slider = ElementData.Instance
+					local FillFrame = slider:FindFirstChild("Track") and slider.Track:FindFirstChild("Fill")
 					local knob = slider:FindFirstChild("Track") and slider.Track:FindFirstChild("Thumb")
 
-					if fillBar and knob then
-						local currentValue = slider:GetAttribute("Value")
+					if FillFrame and knob then
+						local CurrentValue = slider:GetAttribute("Value")
 						local min = slider:GetAttribute("Min")
 						local max = slider:GetAttribute("Max")
-						local targetPos = max ~= min and (currentValue - min) / (max - min) or 0
+						local TargetPos = max ~= min and (CurrentValue - min) / (max - min) or 0
 
-						fillBar.Size = UDim2.new(targetPos, 0, 1, 0)
-						knob.Position = UDim2.new(targetPos, 0, 0.5, 0)
+						FillFrame.Size = UDim2.new(TargetPos, 0, 1, 0)
+						knob.Position = UDim2.new(TargetPos, 0, 0.5, 0)
 					end
 				end
 			end
@@ -3514,9 +3514,9 @@ function Solace.Create(config)
 	end
 
 	function Window.Tab(config)
-		config = applyAliases(config)
-		tabOrder = tabOrder + 1
-		local tabIndex = tabOrder
+		config = ApplyAliases(config)
+		TabOrder = TabOrder + 1
+		local TabIndex = TabOrder
 
 		local SectionText = config.Section
 		if SectionText and SectionText ~= "" then
@@ -3525,7 +3525,7 @@ function Solace.Create(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 20),
 				ZIndex = 2,
-				LayoutOrder = tabIndex * 2 - 1,
+				LayoutOrder = TabIndex * 2 - 1,
 			})
 
 			Solace.Instance("TextLabel", {
@@ -3553,7 +3553,7 @@ function Solace.Create(config)
 			Text = "",
 			ZIndex = 2,
 			AutoButtonColor = false,
-			LayoutOrder = tabIndex * 2,
+			LayoutOrder = TabIndex * 2,
 		})
 
 		Solace.Instance("UICorner", {
@@ -3563,14 +3563,14 @@ function Solace.Create(config)
 
 		local TabIcon
 		if config.Icon then
-			local resolvedIcon = getIcon(config.Icon)
-			if resolvedIcon then
+			local ResolvedIcon = GetIcon(config.Icon)
+			if ResolvedIcon then
 				TabIcon = Solace.Instance("ImageLabel", {
 					Parent = TabBtn,
 					BackgroundTransparency = 1,
 					Size = UDim2.new(0, 16, 0, 16),
 					Position = UDim2.new(0, 14, 0.5, -8),
-					Image = resolvedIcon,
+					Image = ResolvedIcon,
 					ImageColor3 = Color3.fromRGB(180, 180, 180),
 					ImageTransparency = 0.35,
 					ZIndex = 2,
@@ -3578,13 +3578,13 @@ function Solace.Create(config)
 			end
 		end
 
-		local textOffset = TabIcon and 39 or 20
+		local TextOffset = TabIcon and 39 or 20
 
 		local TabText = Solace.Instance("TextLabel", {
 			Parent = TabBtn,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, -(textOffset + 20), 1, 0),
-			Position = UDim2.new(0, textOffset, 0, 0),
+			Size = UDim2.new(1, -(TextOffset + 20), 1, 0),
+			Position = UDim2.new(0, TextOffset, 0, 0),
 			FontFace = Solace.Font,
 			Text = tostring(config.Name or ""),
 			TextColor3 = Color3.fromRGB(130, 130, 130),
@@ -3643,97 +3643,97 @@ function Solace.Create(config)
 			PaddingTop = UDim.new(0, 2),
 		})
 
-		local scrollConnection = nil
+		local ScrollConnection = nil
 
-		local function SaveScroll(tabIdx, container)
-			if tabIdx and container then
-				TabScroll[tabIdx] = container.CanvasPosition
+		local function SaveScroll(TabIdx, container)
+			if TabIdx and container then
+				TabScroll[TabIdx] = container.CanvasPosition
 			end
 		end
 
-		local hoverTween = nil
+		local HoverTween = nil
 
 		local function SelectTab()
-			if CurrentTab == tabIndex then
+			if CurrentTab == TabIndex then
 				return
 			end
 
-			local shrinkInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			local slideInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			local slideDirection = (CurrentTab and tabIndex < CurrentTab) and -1 or 1
-			local hadPreviousTab = CurrentTab ~= nil and Tabs[CurrentTab] ~= nil
-			local slideTravel = Content.AbsoluteSize.Y / MainUIScale.Scale
-			if slideTravel <= 0 then
-				slideTravel = 300
+			local ShrinkInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			local SlideInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+			local SlideDirection = (CurrentTab and TabIndex < CurrentTab) and -1 or 1
+			local HadPreviousTab = CurrentTab ~= nil and Tabs[CurrentTab] ~= nil
+			local SlideTravel = Content.AbsoluteSize.Y / MainUIScale.Scale
+			if SlideTravel <= 0 then
+				SlideTravel = 300
 			end
 
 			if CurrentTab and Tabs[CurrentTab] then
-				local oldTab = Tabs[CurrentTab]
-				SaveScroll(CurrentTab, oldTab.Container)
+				local OldTab = Tabs[CurrentTab]
+				SaveScroll(CurrentTab, OldTab.Container)
 
-				if scrollConnection then
-					scrollConnection:Disconnect()
-					scrollConnection = nil
+				if ScrollConnection then
+					ScrollConnection:Disconnect()
+					ScrollConnection = nil
 				end
 
-				local oldIndex = CurrentTab
-				if oldTab.SlideTween then
-					oldTab.SlideTween:Cancel()
+				local OldIndex = CurrentTab
+				if OldTab.SlideTween then
+					OldTab.SlideTween:Cancel()
 				end
-				local outTween = TweenService:Create(oldTab.ContainerWrapper, slideInfo, {
-					Position = UDim2.new(0, 12, 0, 8 - slideDirection * slideTravel),
+				local OutTween = TweenService:Create(OldTab.ContainerWrapper, SlideInfo, {
+					Position = UDim2.new(0, 12, 0, 8 - SlideDirection * SlideTravel),
 				})
-				oldTab.SlideTween = outTween
-				trackTween(outTween)
-				outTween:Play()
-				outTween.Completed:Once(function(state)
-					if state == Enum.PlaybackState.Completed and CurrentTab ~= oldIndex then
-						oldTab.Content.Visible = false
-						oldTab.ContainerWrapper.Visible = false
+				OldTab.SlideTween = OutTween
+				TrackTween(OutTween)
+				OutTween:Play()
+				OutTween.Completed:Once(function(state)
+					if state == Enum.PlaybackState.Completed and CurrentTab ~= OldIndex then
+						OldTab.Content.Visible = false
+						OldTab.ContainerWrapper.Visible = false
 					end
 				end)
 
-				oldTab.Text.TextColor3 = Color3.fromRGB(130, 130, 130)
-				oldTab.Button.BackgroundColor3 = Solace.ElementColor
-				oldTab.Button.BackgroundTransparency = 1
+				OldTab.Text.TextColor3 = Color3.fromRGB(130, 130, 130)
+				OldTab.Button.BackgroundColor3 = Solace.ElementColor
+				OldTab.Button.BackgroundTransparency = 1
 
-				if oldTab.Icon then
-					local tween = TweenService:Create(oldTab.Icon, shrinkInfo, {
+				if OldTab.Icon then
+					local tween = TweenService:Create(OldTab.Icon, ShrinkInfo, {
 						ImageColor3 = Color3.fromRGB(180, 180, 180),
 						ImageTransparency = 0.35,
 					})
-					trackTween(tween)
+					TrackTween(tween)
 					tween:Play()
 				end
 			end
 
 			TabContent.Visible = true
-			if Tabs[tabIndex] and Tabs[tabIndex].SlideTween then
-				Tabs[tabIndex].SlideTween:Cancel()
+			if Tabs[TabIndex] and Tabs[TabIndex].SlideTween then
+				Tabs[TabIndex].SlideTween:Cancel()
 			end
-			if hadPreviousTab then
-				ContainerWrapper.Position = UDim2.new(0, 12, 0, 8 + slideDirection * slideTravel)
+			if HadPreviousTab then
+				ContainerWrapper.Position = UDim2.new(0, 12, 0, 8 + SlideDirection * SlideTravel)
 			else
 				ContainerWrapper.Position = UDim2.new(0, 12, 0, 8)
 			end
 			ContainerWrapper.Visible = true
 
-			if hadPreviousTab then
-				local inTween = TweenService:Create(ContainerWrapper, slideInfo, {
+			if HadPreviousTab then
+				local InTween = TweenService:Create(ContainerWrapper, SlideInfo, {
 					Position = UDim2.new(0, 12, 0, 8),
 				})
-				if Tabs[tabIndex] then
-					Tabs[tabIndex].SlideTween = inTween
+				if Tabs[TabIndex] then
+					Tabs[TabIndex].SlideTween = InTween
 				end
-				trackTween(inTween)
-				inTween:Play()
+				TrackTween(InTween)
+				InTween:Play()
 			end
 
 			TabText.TextColor3 = Color3.fromRGB(230, 230, 230)
 
-			if hoverTween then
-				hoverTween:Cancel()
-				hoverTween = nil
+			if HoverTween then
+				HoverTween:Cancel()
+				HoverTween = nil
 			end
 
 			TabBtn.BackgroundColor3 = Solace.TabColor
@@ -3744,57 +3744,57 @@ function Solace.Create(config)
 				TabIcon.ImageColor3 = Color3.fromRGB(230, 230, 230)
 			end
 
-			CurrentTab = tabIndex
+			CurrentTab = TabIndex
 			SelectorSpring.SetGoal(GetTabOffset(), 6)
 
-			if TabScroll[tabIndex] then
-				Container.CanvasPosition = TabScroll[tabIndex]
+			if TabScroll[TabIndex] then
+				Container.CanvasPosition = TabScroll[TabIndex]
 			else
 				Container.CanvasPosition = Vector2.zero
-				TabScroll[tabIndex] = Vector2.zero
+				TabScroll[TabIndex] = Vector2.zero
 			end
 
-			scrollConnection = trackConnection(Container:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-				SaveScroll(tabIndex, Container)
+			ScrollConnection = TrackConnection(Container:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+				SaveScroll(TabIndex, Container)
 			end))
 
-			RefreshSliders(tabIndex)
+			RefreshSliders(TabIndex)
 			SearchTab(SearchBox.Text)
 		end
 
-		trackConnection(TabBtn.MouseButton1Click:Connect(SelectTab))
+		TrackConnection(TabBtn.MouseButton1Click:Connect(SelectTab))
 
-		trackConnection(TabBtn.MouseEnter:Connect(function()
-			if CurrentTab ~= tabIndex then
-				if hoverTween then
-					hoverTween:Cancel()
+		TrackConnection(TabBtn.MouseEnter:Connect(function()
+			if CurrentTab ~= TabIndex then
+				if HoverTween then
+					HoverTween:Cancel()
 				end
-				local tweenInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-				hoverTween = TweenService:Create(TabBtn, tweenInfo, {
+				local Info = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				HoverTween = TweenService:Create(TabBtn, Info, {
 					BackgroundColor3 = Solace.TabColor,
 					BackgroundTransparency = 0.82,
 				})
-				trackTween(hoverTween)
-				hoverTween:Play()
+				TrackTween(HoverTween)
+				HoverTween:Play()
 			end
 		end))
 
-		trackConnection(TabBtn.MouseLeave:Connect(function()
-			if CurrentTab ~= tabIndex then
-				if hoverTween then
-					hoverTween:Cancel()
+		TrackConnection(TabBtn.MouseLeave:Connect(function()
+			if CurrentTab ~= TabIndex then
+				if HoverTween then
+					HoverTween:Cancel()
 				end
-				local tweenInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-				hoverTween = TweenService:Create(TabBtn, tweenInfo, {
+				local Info = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				HoverTween = TweenService:Create(TabBtn, Info, {
 					BackgroundColor3 = Solace.ElementColor,
 					BackgroundTransparency = 1,
 				})
-				trackTween(hoverTween)
-				hoverTween:Play()
+				TrackTween(HoverTween)
+				HoverTween:Play()
 			end
 		end))
 
-		Tabs[tabIndex] = {
+		Tabs[TabIndex] = {
 			Name = config.Name,
 			Button = TabBtn,
 			Text = TabText,
@@ -3809,26 +3809,26 @@ function Solace.Create(config)
 		}
 
 		if config.Default then
-			DefaultTab = tabIndex
+			DefaultTab = TabIndex
 		end
 
-		local tabMethods = {}
+		local TabMethods = {}
 
-		local function getContainer()
-			return Tabs[tabIndex].Container
+		local function GetContainer()
+			return Tabs[TabIndex].Container
 		end
 
-		local function nextOrder()
-			Tabs[tabIndex].ElementOrder = Tabs[tabIndex].ElementOrder + 1
-			return Tabs[tabIndex].ElementOrder
+		local function NextOrder()
+			Tabs[TabIndex].ElementOrder = Tabs[TabIndex].ElementOrder + 1
+			return Tabs[TabIndex].ElementOrder
 		end
 
-		function tabMethods.Button(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.Button(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
 			local CollapseEnable = config.CollapseEnable or false
 			local CollapseCount = config.CollapseCount or 1
@@ -3837,14 +3837,14 @@ function Solace.Create(config)
 			local Icon = config.Icon or ""
 
 			local BtnFrame = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -3866,7 +3866,7 @@ function Solace.Create(config)
 				AutoButtonColor = false,
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Btn.Position = UDim2.new(0, 0, 0, -8)
 				Solace.Instance("TextLabel", {
 					Parent = BtnFrame,
@@ -3891,14 +3891,14 @@ function Solace.Create(config)
 
 			local IconImage = nil
 			if Icon ~= "" then
-				local iconAsset = getIcon(Icon)
-				if iconAsset then
+				local IconAsset = GetIcon(Icon)
+				if IconAsset then
 					IconImage = Solace.Instance("ImageLabel", {
 						Parent = BtnFrame,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(0, 16, 0, 16),
 						Position = UDim2.new(1, -26, 0.5, -8),
-						Image = iconAsset,
+						Image = IconAsset,
 						ImageColor3 = Color3.fromRGB(180, 180, 180),
 						ZIndex = 2,
 					})
@@ -3907,18 +3907,18 @@ function Solace.Create(config)
 
 			local CollapseArrow = nil
 			local CollapseLine = nil
-			local targetElements = {}
-			local collapseCooldown = false
-			local collapseCooldownTime = 0.32
+			local TargetElements = {}
+			local CollapseCooldown = false
+			local CollapseCooldownTime = 0.32
 
 			if CollapseEnable then
-				local arrowOffset = (Icon ~= "" and IconImage) and -46 or -26
+				local ArrowOffset = (Icon ~= "" and IconImage) and -46 or -26
 
 				CollapseArrow = Solace.Instance("ImageLabel", {
 					Parent = BtnFrame,
 					BackgroundTransparency = 1,
 					Size = UDim2.new(0, 16, 0, 16),
-					Position = UDim2.new(1, arrowOffset, 0.5, -8),
+					Position = UDim2.new(1, ArrowOffset, 0.5, -8),
 					Image = "rbxassetid://10709791437",
 					ImageColor3 = Color3.fromRGB(180, 180, 180),
 					Rotation = CollapseDefault and 90 or 0,
@@ -3937,32 +3937,32 @@ function Solace.Create(config)
 				Solace.Instance("UIGradient", {
 					Parent = CollapseLine,
 					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+						ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 						ColorSequenceKeypoint.new(0.5, Solace.Accent),
-						ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
+						ColorSequenceKeypoint.new(1, DarkenColor(Solace.Accent)),
 					}),
 				})
 
 				Btn.Size = UDim2.new(1, -30, 1, 0)
 
 				task.defer(function()
-					local currentTab = Tabs[tabIndex]
-					local buttonFound = false
-					local elementsToHide = 0
+					local ActiveTab = Tabs[TabIndex]
+					local ButtonFound = false
+					local ElementsToHide = 0
 
-					for _, elementData in ipairs(currentTab.Elements) do
-						if elementData.Instance == BtnFrame then
-							buttonFound = true
-						elseif buttonFound and elementsToHide < CollapseCount then
-							table.insert(targetElements, elementData.Instance)
-							elementsToHide = elementsToHide + 1
-							if elementData.Type == "Dropdown" and elementData.Instance.Parent then
-								for _, sibling in ipairs(elementData.Instance.Parent:GetChildren()) do
+					for _, ElementData in ipairs(ActiveTab.Elements) do
+						if ElementData.Instance == BtnFrame then
+							ButtonFound = true
+						elseif ButtonFound and ElementsToHide < CollapseCount then
+							table.insert(TargetElements, ElementData.Instance)
+							ElementsToHide = ElementsToHide + 1
+							if ElementData.Type == "Dropdown" and ElementData.Instance.Parent then
+								for _, sibling in ipairs(ElementData.Instance.Parent:GetChildren()) do
 									if
 										sibling.Name == "List"
-										and sibling.LayoutOrder == elementData.Instance.LayoutOrder + 1
+										and sibling.LayoutOrder == ElementData.Instance.LayoutOrder + 1
 									then
-										table.insert(targetElements, sibling)
+										table.insert(TargetElements, sibling)
 										break
 									end
 								end
@@ -3970,7 +3970,7 @@ function Solace.Create(config)
 						end
 					end
 
-					for _, element in ipairs(targetElements) do
+					for _, element in ipairs(TargetElements) do
 						if element and element.Parent and element.Name ~= "List" then
 							element.Visible = CollapseDefault
 						end
@@ -3982,7 +3982,7 @@ function Solace.Create(config)
 				end)
 			end
 
-			trackConnection(Btn.MouseEnter:Connect(function()
+			TrackConnection(Btn.MouseEnter:Connect(function()
 				local tween = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -3990,11 +3990,11 @@ function Solace.Create(config)
 						BackgroundTransparency = 0.48,
 					}
 				)
-				trackTween(tween)
+				TrackTween(tween)
 				tween:Play()
 			end))
 
-			trackConnection(Btn.MouseLeave:Connect(function()
+			TrackConnection(Btn.MouseLeave:Connect(function()
 				local tween = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4002,11 +4002,11 @@ function Solace.Create(config)
 						BackgroundTransparency = Solace.ElementTransparency,
 					}
 				)
-				trackTween(tween)
+				TrackTween(tween)
 				tween:Play()
 			end))
 
-			trackConnection(Btn.MouseButton1Down:Connect(function()
+			TrackConnection(Btn.MouseButton1Down:Connect(function()
 				local tween1 = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4014,11 +4014,11 @@ function Solace.Create(config)
 						BackgroundTransparency = 0.28,
 					}
 				)
-				trackTween(tween1)
+				TrackTween(tween1)
 				tween1:Play()
 			end))
 
-			trackConnection(Btn.MouseButton1Up:Connect(function()
+			TrackConnection(Btn.MouseButton1Up:Connect(function()
 				local tween1 = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4026,16 +4026,16 @@ function Solace.Create(config)
 						BackgroundTransparency = 0.48,
 					}
 				)
-				trackTween(tween1)
+				TrackTween(tween1)
 				tween1:Play()
 			end))
 
-			local function toggleCollapse()
-				if not CollapseEnable or collapseCooldown then
+			local function ToggleCollapse()
+				if not CollapseEnable or CollapseCooldown then
 					return
 				end
 
-				collapseCooldown = true
+				CollapseCooldown = true
 				IsCollapsed = not IsCollapsed
 
 				local tween = TweenService:Create(
@@ -4045,48 +4045,48 @@ function Solace.Create(config)
 						Rotation = IsCollapsed and 0 or 90,
 					}
 				)
-				trackTween(tween)
+				TrackTween(tween)
 				tween:Play()
 
 				if CollapseLine then
 					if not IsCollapsed then
 						CollapseLine.Visible = true
 						CollapseLine.Size = UDim2.new(0, 0, 0, 2)
-						local gradientTween = TweenService:Create(
+						local GradientTween = TweenService:Create(
 							CollapseLine,
 							TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 							{
 								Size = UDim2.new(1, -10, 0, 2),
 							}
 						)
-						trackTween(gradientTween)
-						gradientTween:Play()
+						TrackTween(GradientTween)
+						GradientTween:Play()
 					else
-						local gradientTween = TweenService:Create(
+						local GradientTween = TweenService:Create(
 							CollapseLine,
 							TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 							{
 								Size = UDim2.new(0, 0, 0, 2),
 							}
 						)
-						trackTween(gradientTween)
-						gradientTween:Play()
-						gradientTween.Completed:Once(function()
+						TrackTween(GradientTween)
+						GradientTween:Play()
+						GradientTween.Completed:Once(function()
 							CollapseLine.Visible = false
 						end)
 					end
 				end
 
-				for i, element in ipairs(targetElements) do
+				for i, element in ipairs(TargetElements) do
 					if element and element.Parent then
-						local dropdownButton = element:FindFirstChild("Header")
-						if dropdownButton then
-							local arrow = dropdownButton:FindFirstChild("Chevron")
+						local HeaderButton = element:FindFirstChild("Header")
+						if HeaderButton then
+							local arrow = HeaderButton:FindFirstChild("Chevron")
 							if arrow and arrow.Rotation > 0 then
-								local nextElement = targetElements[i + 1]
-								if nextElement and nextElement.Name == "List" and nextElement.Visible then
-									nextElement.Visible = false
-									nextElement.Size = UDim2.new(1, 0, 0, 0)
+								local NextElement = TargetElements[i + 1]
+								if NextElement and NextElement.Name == "List" and NextElement.Visible then
+									NextElement.Visible = false
+									NextElement.Size = UDim2.new(1, 0, 0, 0)
 									arrow.Rotation = 0
 								end
 							end
@@ -4096,7 +4096,7 @@ function Solace.Create(config)
 							element.Visible = false
 							element.Size = UDim2.new(1, 0, 0, 0)
 						elseif IsCollapsed then
-							local closeTween = TweenService:Create(
+							local CloseTween = TweenService:Create(
 								element,
 								TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
 								{
@@ -4109,10 +4109,10 @@ function Solace.Create(config)
 									),
 								}
 							)
-							trackTween(closeTween)
-							closeTween:Play()
+							TrackTween(CloseTween)
+							CloseTween:Play()
 
-							closeTween.Completed:Once(function()
+							CloseTween.Completed:Once(function()
 								element.Visible = false
 								element.Size = UDim2.new(
 									element.Size.X.Scale,
@@ -4132,7 +4132,7 @@ function Solace.Create(config)
 								element.Size.Y.Offset * 0.9
 							)
 
-							local openTween = TweenService:Create(
+							local OpenTween = TweenService:Create(
 								element,
 								TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 								{
@@ -4145,27 +4145,27 @@ function Solace.Create(config)
 									),
 								}
 							)
-							trackTween(openTween)
-							openTween:Play()
+							TrackTween(OpenTween)
+							OpenTween:Play()
 						end
 					end
 				end
 
-				task.delay(collapseCooldownTime, function()
-					collapseCooldown = false
+				task.delay(CollapseCooldownTime, function()
+					CollapseCooldown = false
 				end)
 			end
 
-			trackConnection(Btn.MouseButton1Click:Connect(function()
+			TrackConnection(Btn.MouseButton1Click:Connect(function()
 				if CollapseEnable then
-					toggleCollapse()
+					ToggleCollapse()
 				end
 				task.spawn(function()
 					Solace.Callback(config.Callback)
 				end)
 			end))
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Button",
@@ -4173,27 +4173,27 @@ function Solace.Create(config)
 				Instance = BtnFrame,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
-			return createElement(BtnFrame, "Button", config, {})
+			return CreateElement(BtnFrame, "Button", config, {})
 		end
 
-		function tabMethods.Toggle(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.Toggle(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
 			local Toggle = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4205,7 +4205,7 @@ function Solace.Create(config)
 				Parent = Toggle,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -60, 1, 0),
-				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
+				Position = HasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -4215,7 +4215,7 @@ function Solace.Create(config)
 				Name = "Title",
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = Toggle,
 					BackgroundTransparency = 1,
@@ -4267,34 +4267,34 @@ function Solace.Create(config)
 			local State = config.Default and true or false
 			Toggle:SetAttribute("State", State)
 
-			local isToggling = false
+			local IsToggling = false
 
 			local function GetValue()
 				return Toggle:GetAttribute("State") == true
 			end
 
 			local function UpdateToggle()
-				local tweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local Info = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 				local enabled = GetValue()
-				local railTween = TweenService:Create(ToggleRail, tweenInfo, {
+				local RailTween = TweenService:Create(ToggleRail, Info, {
 					BackgroundColor3 = enabled and Solace.Accent or Color3.fromRGB(50, 50, 50),
 				})
-				local knobTween = TweenService:Create(ToggleKnob, tweenInfo, {
+				local KnobTween = TweenService:Create(ToggleKnob, Info, {
 					Position = enabled and UDim2.new(0, 20, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
 					BackgroundColor3 = enabled and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 180),
 				})
-				trackTween(railTween)
-				trackTween(knobTween)
-				railTween:Play()
-				knobTween:Play()
+				TrackTween(RailTween)
+				TrackTween(KnobTween)
+				RailTween:Play()
+				KnobTween:Play()
 			end
 
-			local function SetValue(newState)
-				newState = newState and true or false
-				Toggle:SetAttribute("State", newState)
+			local function SetValue(NewState)
+				NewState = NewState and true or false
+				Toggle:SetAttribute("State", NewState)
 				UpdateToggle()
 				task.spawn(function()
-					Solace.Callback(config.Callback, newState)
+					Solace.Callback(config.Callback, NewState)
 				end)
 			end
 
@@ -4303,57 +4303,57 @@ function Solace.Create(config)
 				Solace.Callback(config.Callback, State)
 			end)
 
-			onTap({ ToggleRail, ToggleKnob, Toggle }, function()
-				if isToggling then
+			OnTap({ ToggleRail, ToggleKnob, Toggle }, function()
+				if IsToggling then
 					return
 				end
-				isToggling = true
+				IsToggling = true
 				SetValue(not GetValue())
 				task.delay(0.12, function()
-					isToggling = false
+					IsToggling = false
 				end)
 			end)
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Toggle",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = Toggle,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
-			return createElement(Toggle, "Toggle", config, {
+			return CreateElement(Toggle, "Toggle", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
 		end
 
-		function tabMethods.Checkbox(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.Checkbox(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
 			local Checkbox = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4365,7 +4365,7 @@ function Solace.Create(config)
 				Parent = Checkbox,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -60, 1, 0),
-				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
+				Position = HasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -4375,7 +4375,7 @@ function Solace.Create(config)
 				Name = "Title",
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = Checkbox,
 					BackgroundTransparency = 1,
@@ -4423,35 +4423,35 @@ function Solace.Create(config)
 			local State = config.Default and true or false
 			Checkbox:SetAttribute("State", State)
 
-			local isChecking = false
+			local IsChecking = false
 
 			local function GetValue()
 				return Checkbox:GetAttribute("State") == true
 			end
 
 			local function UpdateCheckbox()
-				local tweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local Info = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 				local checked = GetValue()
-				local boxTween = TweenService:Create(CheckboxBox, tweenInfo, {
+				local BoxTween = TweenService:Create(CheckboxBox, Info, {
 					BackgroundColor3 = checked and Solace.Accent or Color3.fromRGB(50, 50, 50),
 				})
-				local iconGoal = { ImageTransparency = checked and 0 or 1 }
+				local IconGoal = { ImageTransparency = checked and 0 or 1 }
 				if checked then
-					iconGoal.ImageColor3 = Color3.fromRGB(255, 255, 255)
+					IconGoal.ImageColor3 = Color3.fromRGB(255, 255, 255)
 				end
-				local iconTween = TweenService:Create(CheckIcon, tweenInfo, iconGoal)
-				trackTween(boxTween)
-				trackTween(iconTween)
-				boxTween:Play()
-				iconTween:Play()
+				local IconTween = TweenService:Create(CheckIcon, Info, IconGoal)
+				TrackTween(BoxTween)
+				TrackTween(IconTween)
+				BoxTween:Play()
+				IconTween:Play()
 			end
 
-			local function SetValue(newState)
-				newState = newState and true or false
-				Checkbox:SetAttribute("State", newState)
+			local function SetValue(NewState)
+				NewState = NewState and true or false
+				Checkbox:SetAttribute("State", NewState)
 				UpdateCheckbox()
 				task.spawn(function()
-					Solace.Callback(config.Callback, newState)
+					Solace.Callback(config.Callback, NewState)
 				end)
 			end
 
@@ -4460,57 +4460,57 @@ function Solace.Create(config)
 				Solace.Callback(config.Callback, State)
 			end)
 
-			onTap({ CheckboxBox, CheckIcon, Checkbox }, function()
-				if isChecking then
+			OnTap({ CheckboxBox, CheckIcon, Checkbox }, function()
+				if IsChecking then
 					return
 				end
-				isChecking = true
+				IsChecking = true
 				SetValue(not GetValue())
 				task.delay(0.12, function()
-					isChecking = false
+					IsChecking = false
 				end)
 			end)
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Checkbox",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = Checkbox,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
-			return createElement(Checkbox, "Checkbox", config, {
+			return CreateElement(Checkbox, "Checkbox", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
 		end
 
-		function tabMethods.Dropdown(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.Dropdown(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
 			local Dropdown = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4535,7 +4535,7 @@ function Solace.Create(config)
 				Parent = DropdownButton,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.6, 0, 1, 0),
-				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
+				Position = HasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -4544,7 +4544,7 @@ function Solace.Create(config)
 				ZIndex = 2,
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = DropdownButton,
 					BackgroundTransparency = 1,
@@ -4581,8 +4581,8 @@ function Solace.Create(config)
 			local function DisplayText(value)
 				if typeof(value) == "table" then
 					if #value > 0 then
-						local displayText = table.concat(value, ", ")
-						return displayText:sub(1, 20) .. (#displayText > 20 and "..." or "")
+						local ShownText = table.concat(value, ", ")
+						return ShownText:sub(1, 20) .. (#ShownText > 20 and "..." or "")
 					else
 						return "None"
 					end
@@ -4617,14 +4617,14 @@ function Solace.Create(config)
 			})
 
 			local DropFrame = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 0.55,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 0),
 				ZIndex = 2,
-				LayoutOrder = nextOrder(),
+				LayoutOrder = NextOrder(),
 				ClipsDescendants = true,
 				Visible = false,
 				Name = "List",
@@ -4673,7 +4673,7 @@ function Solace.Create(config)
 			})
 
 			local IsOpen = false
-			local dropdownId = tabIndex .. "_" .. tostring(config.Name or layoutOrder)
+			local DropdownId = TabIndex .. "_" .. tostring(config.Name or Order)
 
 			local function ForceClose()
 				if IsOpen then
@@ -4683,24 +4683,24 @@ function Solace.Create(config)
 					Arrow.Rotation = 0
 				end
 			end
-			table.insert(Tabs[tabIndex].DropdownClosers, ForceClose)
+			table.insert(Tabs[TabIndex].DropdownClosers, ForceClose)
 
-			trackConnection(OptionsHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			TrackConnection(OptionsHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 				if IsOpen and OptionsHolder then
-					DropdownScroll[dropdownId] = OptionsHolder.CanvasPosition
+					DropdownScroll[DropdownId] = OptionsHolder.CanvasPosition
 				end
 			end))
 
 			local function ResizeList()
-				local optionHeight = 28
-				local paddingBetween = 2
-				local verticalPadding = 10
-				local maxHeight = 150
-				local numOptions = #Options
+				local OptionHeight = 28
+				local PaddingBetween = 2
+				local VerticalPadding = 10
+				local MaxHeight = 150
+				local NumOptions = #Options
 
-				local calculatedHeight = numOptions * optionHeight
-					+ (numOptions > 0 and (numOptions - 1) * paddingBetween + verticalPadding or 0)
-				local finalHeight = math.min(calculatedHeight, maxHeight)
+				local CalculatedHeight = NumOptions * OptionHeight
+					+ (NumOptions > 0 and (NumOptions - 1) * PaddingBetween + VerticalPadding or 0)
+				local FinalHeight = math.min(CalculatedHeight, MaxHeight)
 
 				local tween = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
@@ -4708,38 +4708,38 @@ function Solace.Create(config)
 					DropFrame.Visible = true
 					DropFrame.Size = UDim2.new(1, 0, 0, 0)
 
-					if DropdownScroll[dropdownId] then
-						OptionsHolder.CanvasPosition = DropdownScroll[dropdownId]
+					if DropdownScroll[DropdownId] then
+						OptionsHolder.CanvasPosition = DropdownScroll[DropdownId]
 					else
 						OptionsHolder.CanvasPosition = Vector2.zero
-						DropdownScroll[dropdownId] = Vector2.zero
+						DropdownScroll[DropdownId] = Vector2.zero
 					end
 
 					local tween1 = TweenService:Create(DropFrame, tween, {
-						Size = UDim2.new(1, 0, 0, finalHeight),
+						Size = UDim2.new(1, 0, 0, FinalHeight),
 					})
-					trackTween(tween1)
+					TrackTween(tween1)
 					tween1:Play()
 
 					if #Options > 0 then
 						local tween2 = TweenService:Create(Arrow, tween, {
 							Rotation = 90,
 						})
-						trackTween(tween2)
+						TrackTween(tween2)
 						tween2:Play()
 					end
 				else
 					local tween1 = TweenService:Create(DropFrame, tween, {
 						Size = UDim2.new(1, 0, 0, 0),
 					})
-					trackTween(tween1)
+					TrackTween(tween1)
 					tween1:Play()
 
 					if #Options > 0 then
 						local tween2 = TweenService:Create(Arrow, tween, {
 							Rotation = 0,
 						})
-						trackTween(tween2)
+						TrackTween(tween2)
 						tween2:Play()
 					end
 
@@ -4759,43 +4759,43 @@ function Solace.Create(config)
 			end
 
 			local function RefreshText()
-				local newText
+				local NewText
 				if IsMulti then
-					newText = DisplayText(SelectedValues)
+					NewText = DisplayText(SelectedValues)
 				else
-					newText = DisplayText(SelectedValue)
+					NewText = DisplayText(SelectedValue)
 				end
 
 				Selected.TextTransparency = 1
-				Selected.Text = newText
+				Selected.Text = NewText
 
-				local tweenInfo = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-				local tween = TweenService:Create(Selected, tweenInfo, {
+				local Info = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				local tween = TweenService:Create(Selected, Info, {
 					TextTransparency = 0,
 				})
-				trackTween(tween)
+				TrackTween(tween)
 				tween:Play()
 			end
 
-			local optionItems = {}
+			local OptionItems = {}
 
 			local function SelectOption(option, selected)
-				local item = optionItems[option]
+				local item = OptionItems[option]
 				if not item then
 					return
 				end
 				item.Bar.Set(selected)
-				local colorTween = TweenService:Create(
+				local ColorTween = TweenService:Create(
 					item.Button,
 					TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 					{ TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140) }
 				)
-				trackTween(colorTween)
-				colorTween:Play()
+				TrackTween(ColorTween)
+				ColorTween:Play()
 			end
 
 			local function PopulateOptions()
-				optionItems = {}
+				OptionItems = {}
 				for _, child in ipairs(OptionsHolder:GetChildren()) do
 					if child:IsA("TextButton") or child:IsA("TextLabel") then
 						child:Destroy()
@@ -4804,11 +4804,11 @@ function Solace.Create(config)
 
 				if IsOpen then
 					for i, opt in ipairs(Options) do
-						local isSelected
+						local IsSelected
 						if IsMulti then
-							isSelected = table.find(SelectedValues, opt) ~= nil
+							IsSelected = table.find(SelectedValues, opt) ~= nil
 						else
-							isSelected = opt == SelectedValue
+							IsSelected = opt == SelectedValue
 						end
 
 						local OptBtn = Solace.Instance("TextButton", {
@@ -4820,7 +4820,7 @@ function Solace.Create(config)
 							Size = UDim2.new(1, -4, 0, 28),
 							FontFace = Solace.Font,
 							Text = tostring(opt),
-							TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
+							TextColor3 = IsSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
 							TextSize = 14,
 							ZIndex = 3,
 							AutoButtonColor = false,
@@ -4830,13 +4830,13 @@ function Solace.Create(config)
 						OptBtn.BackgroundTransparency = 1
 						OptBtn.TextTransparency = 1
 
-						local fadeInfo =
+						local FadeInfo =
 							TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, i * 0.03)
-						local tween = TweenService:Create(OptBtn, fadeInfo, {
+						local tween = TweenService:Create(OptBtn, FadeInfo, {
 							BackgroundTransparency = 1,
 							TextTransparency = 0,
 						})
-						trackTween(tween)
+						TrackTween(tween)
 						tween:Play()
 
 						Solace.Instance("UICorner", {
@@ -4844,18 +4844,18 @@ function Solace.Create(config)
 							CornerRadius = UDim.new(0, 8),
 						})
 
-						local optionBar = createSelector(OptBtn, 0, isSelected, 4)
-						optionItems[opt] = { Button = OptBtn, Bar = optionBar }
+						local OptionBar = CreateSelector(OptBtn, 0, IsSelected, 4)
+						OptionItems[opt] = { Button = OptBtn, Bar = OptionBar }
 
-						local textInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-						OptBtn.TextColor3 = isSelected and Color3.fromRGB(140, 140, 140) or Color3.fromRGB(90, 90, 90)
-						local textTween = TweenService:Create(OptBtn, textInfo, {
-							TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
+						local TextInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+						OptBtn.TextColor3 = IsSelected and Color3.fromRGB(140, 140, 140) or Color3.fromRGB(90, 90, 90)
+						local TextTween = TweenService:Create(OptBtn, TextInfo, {
+							TextColor3 = IsSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
 						})
-						trackTween(textTween)
-						textTween:Play()
+						TrackTween(TextTween)
+						TextTween:Play()
 
-						trackConnection(OptBtn.MouseButton1Click:Connect(function()
+						TrackConnection(OptBtn.MouseButton1Click:Connect(function()
 							if IsMulti then
 								local index = table.find(SelectedValues, opt)
 								if index then
@@ -4885,13 +4885,13 @@ function Solace.Create(config)
 				FireCallback()
 			end
 
-			trackConnection(DropdownButton.MouseButton1Click:Connect(function()
+			TrackConnection(DropdownButton.MouseButton1Click:Connect(function()
 				IsOpen = not IsOpen
 				PopulateOptions()
 			end))
 
-			local function SetOptions(newOptions)
-				Options = newOptions or {}
+			local function SetOptions(NewOptions)
+				Options = NewOptions or {}
 				if IsMulti then
 					SelectedValues = {}
 				else
@@ -4938,25 +4938,25 @@ function Solace.Create(config)
 				return SelectedValue ~= nil and SelectedValue or ""
 			end
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Dropdown",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = Dropdown,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
-			return createElement(Dropdown, "Dropdown", config, {
+			return CreateElement(Dropdown, "Dropdown", config, {
 				SetOptions = SetOptions,
 				SetValue = SetValue,
 				GetValue = GetValue,
@@ -4971,21 +4971,21 @@ function Solace.Create(config)
 			})
 		end
 
-		function tabMethods.Slider(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = hasDescription and 54 or 46
+		function TabMethods.Slider(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = HasDescription and 54 or 46
 
 			local Slider = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4997,7 +4997,7 @@ function Solace.Create(config)
 				Parent = Slider,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0, 120, 0, 16),
-				Position = hasDescription and UDim2.new(0, 10, 0, 10) or UDim2.new(0, 10, 0, 15),
+				Position = HasDescription and UDim2.new(0, 10, 0, 10) or UDim2.new(0, 10, 0, 15),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -5006,7 +5006,7 @@ function Solace.Create(config)
 				ZIndex = 2,
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = Slider,
 					BackgroundTransparency = 1,
@@ -5028,7 +5028,7 @@ function Solace.Create(config)
 				BackgroundColor3 = Color3.fromRGB(50, 50, 50),
 				BackgroundTransparency = 0.7,
 				Size = UDim2.new(0, 130, 0, 4),
-				Position = UDim2.new(1, -205, 0, hasDescription and 16 or 21),
+				Position = UDim2.new(1, -205, 0, HasDescription and 16 or 21),
 				ZIndex = 2,
 				BorderSizePixel = 0,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
@@ -5040,7 +5040,7 @@ function Solace.Create(config)
 				BackgroundColor3 = Color3.fromRGB(38, 38, 38),
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0, 50, 0, 16),
-				Position = UDim2.new(1, -60, 0, hasDescription and 10 or 15),
+				Position = UDim2.new(1, -60, 0, HasDescription and 10 or 15),
 				FontFace = Solace.Font,
 				Text = "",
 				TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -5112,33 +5112,33 @@ function Solace.Create(config)
 			local Value = config.Default or Min
 			Slider:SetAttribute("Value", Value)
 
-			local isDragging = false
-			local dragInput = nil
+			local IsDragging = false
+			local DragInput = nil
 
-			local scrollContainer = Slider.Parent
-			if scrollContainer and not scrollContainer:IsA("ScrollingFrame") then
-				scrollContainer = scrollContainer.Parent
-				if scrollContainer and not scrollContainer:IsA("ScrollingFrame") then
-					scrollContainer = scrollContainer.Parent
+			local ScrollContainer = Slider.Parent
+			if ScrollContainer and not ScrollContainer:IsA("ScrollingFrame") then
+				ScrollContainer = ScrollContainer.Parent
+				if ScrollContainer and not ScrollContainer:IsA("ScrollingFrame") then
+					ScrollContainer = ScrollContainer.Parent
 				end
 			end
 
 			local function FormatValue(value)
-				local formattedValue
+				local FormattedValue
 				local rounding = Slider:GetAttribute("Rounding")
 				local suffix = Slider:GetAttribute("Suffix") or ""
 				if rounding <= 0 then
-					formattedValue = tostring(math.floor(value + 0.5))
+					FormattedValue = tostring(math.floor(value + 0.5))
 				else
 					local mult = 10 ^ rounding
-					formattedValue = tostring(math.floor(value * mult + 0.5) / mult)
+					FormattedValue = tostring(math.floor(value * mult + 0.5) / mult)
 				end
 
 				if suffix ~= "" then
-					formattedValue = formattedValue .. suffix
+					FormattedValue = FormattedValue .. suffix
 				end
 
-				return formattedValue
+				return FormattedValue
 			end
 
 			local function RoundValue(value)
@@ -5156,16 +5156,16 @@ function Solace.Create(config)
 				return math.clamp(value, low, high)
 			end
 
-			local function ApplyValue(value, fireCallback)
+			local function ApplyValue(value, ShouldFire)
 				local min = Slider:GetAttribute("Min")
 				local max = Slider:GetAttribute("Max")
 				Slider:SetAttribute("Value", value)
-				local relativePos = max ~= min and math.clamp((value - min) / (max - min), 0, 1) or 0
-				FillBar.Size = UDim2.new(relativePos, 0, 1, 0)
-				SliderKnob.Position = UDim2.new(relativePos, 0, 0.5, 0)
+				local RelativePos = max ~= min and math.clamp((value - min) / (max - min), 0, 1) or 0
+				FillBar.Size = UDim2.new(RelativePos, 0, 1, 0)
+				SliderKnob.Position = UDim2.new(RelativePos, 0, 0.5, 0)
 				ValueLabel.Text = FormatValue(value)
 				ValueLabel.TextTransparency = 0
-				if fireCallback then
+				if ShouldFire then
 					task.spawn(function()
 						Solace.Callback(config.Callback, value)
 					end)
@@ -5173,40 +5173,40 @@ function Solace.Create(config)
 			end
 
 			local function UpdateSlider(pos)
-				local barSize = SliderBar.AbsoluteSize.X
-				if barSize <= 0 then
+				local BarSize = SliderBar.AbsoluteSize.X
+				if BarSize <= 0 then
 					return
 				end
-				local relativePos = math.clamp((pos - SliderBar.AbsolutePosition.X) / barSize, 0, 1)
+				local RelativePos = math.clamp((pos - SliderBar.AbsolutePosition.X) / BarSize, 0, 1)
 				local min = Slider:GetAttribute("Min")
 				local max = Slider:GetAttribute("Max")
-				local value = RoundValue(min + (max - min) * relativePos)
+				local value = RoundValue(min + (max - min) * RelativePos)
 				ApplyValue(value, value ~= Slider:GetAttribute("Value"))
 			end
 
-			trackConnection(SliderButton.InputBegan:Connect(function(input)
+			TrackConnection(SliderButton.InputBegan:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
 				then
-					if isDragging or (Solace.DraggingSlider and Solace.DraggingSlider ~= Slider) then
+					if IsDragging or (Solace.DraggingSlider and Solace.DraggingSlider ~= Slider) then
 						return
 					end
 
-					isDragging = true
-					dragInput = input
+					IsDragging = true
+					DragInput = input
 					Solace.DraggingSlider = Slider
 
-					if scrollContainer and scrollContainer:IsA("ScrollingFrame") then
-						scrollContainer.ScrollingEnabled = false
+					if ScrollContainer and ScrollContainer:IsA("ScrollingFrame") then
+						ScrollContainer.ScrollingEnabled = false
 					end
 
-					for _, sliderElement in ipairs(Solace.Sliders) do
-						if sliderElement ~= Slider then
-							local otherHitbox = sliderElement:FindFirstChild("Track")
-								and sliderElement.Track:FindFirstChild("Hitbox")
-							if otherHitbox then
-								otherHitbox.Active = false
+					for _, SliderElement in ipairs(Solace.Sliders) do
+						if SliderElement ~= Slider then
+							local OtherHitbox = SliderElement:FindFirstChild("Track")
+								and SliderElement.Track:FindFirstChild("Hitbox")
+							if OtherHitbox then
+								OtherHitbox.Active = false
 							end
 						end
 					end
@@ -5217,57 +5217,57 @@ function Solace.Create(config)
 				end
 			end))
 
-			trackConnection(SliderButton.MouseEnter:Connect(function()
+			TrackConnection(SliderButton.MouseEnter:Connect(function()
 				if not Solace.DraggingSlider then
 					SliderKnob.Size = UDim2.new(0, 7, 0, 18)
 				end
 			end))
 
-			trackConnection(SliderButton.MouseLeave:Connect(function()
+			TrackConnection(SliderButton.MouseLeave:Connect(function()
 				if not Solace.DraggingSlider then
 					SliderKnob.Size = UDim2.new(0, 5, 0, 14)
 				end
 			end))
 
-			trackConnection(UserInputService.InputChanged:Connect(function(input)
-				if not isDragging or not dragInput then
+			TrackConnection(UserInputService.InputChanged:Connect(function(input)
+				if not IsDragging or not DragInput then
 					return
 				end
-				local usingTouch = dragInput.UserInputType == Enum.UserInputType.Touch
+				local UsingTouch = DragInput.UserInputType == Enum.UserInputType.Touch
 				if
-					(usingTouch and input == dragInput)
-					or (not usingTouch and input.UserInputType == Enum.UserInputType.MouseMovement)
+					(UsingTouch and input == DragInput)
+					or (not UsingTouch and input.UserInputType == Enum.UserInputType.MouseMovement)
 				then
 					UpdateSlider(input.Position.X)
 				end
 			end))
 
-			trackConnection(UserInputService.InputEnded:Connect(function(input)
+			TrackConnection(UserInputService.InputEnded:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
 				then
 					if
-						isDragging
-						and (input == dragInput or input.UserInputType == Enum.UserInputType.MouseButton1)
+						IsDragging
+						and (input == DragInput or input.UserInputType == Enum.UserInputType.MouseButton1)
 						and (
 							input.UserInputType ~= Enum.UserInputType.MouseButton1
-							or dragInput.UserInputType == Enum.UserInputType.MouseButton1
+							or DragInput.UserInputType == Enum.UserInputType.MouseButton1
 						)
 					then
-						isDragging = false
-						dragInput = nil
+						IsDragging = false
+						DragInput = nil
 						Solace.DraggingSlider = nil
 
-						if scrollContainer and scrollContainer:IsA("ScrollingFrame") then
-							scrollContainer.ScrollingEnabled = true
+						if ScrollContainer and ScrollContainer:IsA("ScrollingFrame") then
+							ScrollContainer.ScrollingEnabled = true
 						end
 
-						for _, sliderElement in ipairs(Solace.Sliders) do
-							local otherHitbox = sliderElement:FindFirstChild("Track")
-								and sliderElement.Track:FindFirstChild("Hitbox")
-							if otherHitbox then
-								otherHitbox.Active = true
+						for _, SliderElement in ipairs(Solace.Sliders) do
+							local OtherHitbox = SliderElement:FindFirstChild("Track")
+								and SliderElement.Track:FindFirstChild("Hitbox")
+							if OtherHitbox then
+								OtherHitbox.Active = true
 							end
 						end
 
@@ -5276,8 +5276,8 @@ function Solace.Create(config)
 				end
 			end))
 
-			local function SetValue(newValue)
-				ApplyValue(RoundValue(tonumber(newValue) or Slider:GetAttribute("Min")), true)
+			local function SetValue(NewValue)
+				ApplyValue(RoundValue(tonumber(NewValue) or Slider:GetAttribute("Min")), true)
 			end
 
 			local function GetValue()
@@ -5285,25 +5285,25 @@ function Solace.Create(config)
 			end
 
 			SetValue(Value)
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Slider",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = Slider,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
-			return createElement(Slider, "Slider", config, {
+			return CreateElement(Slider, "Slider", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 				SetMin = function(min)
@@ -5326,22 +5326,22 @@ function Solace.Create(config)
 			})
 		end
 
-		function tabMethods.Input(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.Input(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
 			local Input = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -5353,7 +5353,7 @@ function Solace.Create(config)
 				Parent = Input,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.5, 0, 1, 0),
-				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
+				Position = HasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -5362,7 +5362,7 @@ function Solace.Create(config)
 				ZIndex = 2,
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = Input,
 					BackgroundTransparency = 1,
@@ -5381,8 +5381,8 @@ function Solace.Create(config)
 
 			local IsNumeric = config.Numeric or false
 			local Finished = config.Finished or false
-			local hasIcon = config.Icon and config.Icon ~= ""
-			local iconOffset = 0
+			local HasIcon = config.Icon and config.Icon ~= ""
+			local IconOffset = 0
 
 			local TextBoxHolder = Solace.Instance("Frame", {
 				Parent = Input,
@@ -5412,33 +5412,33 @@ function Solace.Create(config)
 			Solace.Instance("UIGradient", {
 				Parent = InputAccent,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+					ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 					ColorSequenceKeypoint.new(0.5, Solace.Accent),
-					ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
+					ColorSequenceKeypoint.new(1, DarkenColor(Solace.Accent)),
 				}),
 			})
 
-			if hasIcon then
-				local resolvedIcon = getIcon(config.Icon)
-				if resolvedIcon then
+			if HasIcon then
+				local ResolvedIcon = GetIcon(config.Icon)
+				if ResolvedIcon then
 					Solace.Instance("ImageLabel", {
 						Parent = TextBoxHolder,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(0, 16, 0, 16),
 						Position = UDim2.new(0, 6, 0.5, -8),
-						Image = resolvedIcon,
+						Image = ResolvedIcon,
 						ImageColor3 = config.IconColor or Color3.fromRGB(180, 180, 180),
 						ZIndex = 5,
 					})
-					iconOffset = 22
+					IconOffset = 22
 				end
 			end
 
 			local TextBox = Solace.Instance("TextBox", {
 				Parent = TextBoxHolder,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -14 - iconOffset, 1, -6),
-				Position = UDim2.new(0, 8 + iconOffset, 0, 3),
+				Size = UDim2.new(1, -14 - IconOffset, 1, -6),
+				Position = UDim2.new(0, 8 + IconOffset, 0, 3),
 				FontFace = Solace.Font,
 				Text = tostring(config.Default or ""),
 				PlaceholderText = config.Placeholder or (IsNumeric and "Number here" or "Text here"),
@@ -5447,7 +5447,7 @@ function Solace.Create(config)
 				TextSize = 12,
 				TextScaled = false,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextXAlignment = hasIcon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
+				TextXAlignment = HasIcon and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
 				ClearTextOnFocus = false,
 				ClipsDescendants = true,
 				ZIndex = 4,
@@ -5462,17 +5462,17 @@ function Solace.Create(config)
 
 				local filtered = string.gsub(text, "[^%d%.%-]", "")
 
-				local _, decimalCount = string.gsub(filtered, "%.", "")
-				if decimalCount > 1 then
-					local firstDecimal = string.find(filtered, "%.")
-					filtered = string.sub(filtered, 1, firstDecimal)
-						.. string.gsub(string.sub(filtered, firstDecimal + 1), "%.", "")
+				local _, DecimalCount = string.gsub(filtered, "%.", "")
+				if DecimalCount > 1 then
+					local FirstDecimal = string.find(filtered, "%.")
+					filtered = string.sub(filtered, 1, FirstDecimal)
+						.. string.gsub(string.sub(filtered, FirstDecimal + 1), "%.", "")
 				end
 
 				if string.find(filtered, "%-") then
-					local hasNegative = string.sub(filtered, 1, 1) == "-"
+					local HasNegative = string.sub(filtered, 1, 1) == "-"
 					filtered = string.gsub(filtered, "%-", "")
-					if hasNegative then
+					if HasNegative then
 						filtered = "-" .. filtered
 					end
 				end
@@ -5481,18 +5481,18 @@ function Solace.Create(config)
 			end
 
 			local function ClampText()
-				local currentText = TextBox.Text
+				local CurrentText = TextBox.Text
 
 				if IsNumeric then
-					currentText = FilterNumber(currentText)
+					CurrentText = FilterNumber(CurrentText)
 				end
 
-				if #currentText > MaxLength then
-					currentText = string.sub(currentText, 1, MaxLength)
+				if #CurrentText > MaxLength then
+					CurrentText = string.sub(CurrentText, 1, MaxLength)
 				end
 
-				if currentText ~= TextBox.Text then
-					TextBox.Text = currentText
+				if CurrentText ~= TextBox.Text then
+					TextBox.Text = CurrentText
 				end
 			end
 
@@ -5510,7 +5510,7 @@ function Solace.Create(config)
 				end)
 			end
 
-			trackConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+			TrackConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
 				local before = TextBox.Text
 				ClampText()
 				if not Finished and TextBox.Text == before then
@@ -5518,13 +5518,13 @@ function Solace.Create(config)
 				end
 			end))
 
-			trackConnection(TextBox.FocusLost:Connect(function(enterPressed)
-				if Finished and enterPressed then
+			TrackConnection(TextBox.FocusLost:Connect(function(EnterPressed)
+				if Finished and EnterPressed then
 					UpdateInput()
 				end
 			end))
 
-			trackConnection(TextBox.InputBegan:Connect(function(input)
+			TrackConnection(TextBox.InputBegan:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -5537,8 +5537,8 @@ function Solace.Create(config)
 				UpdateInput()
 			end
 
-			local function SetValue(newValue)
-				local text = tostring(newValue)
+			local function SetValue(NewValue)
+				local text = tostring(NewValue)
 				if IsNumeric then
 					text = FilterNumber(text)
 				end
@@ -5555,47 +5555,47 @@ function Solace.Create(config)
 				end
 			end
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Input",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = Input,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = GetInputValue,
 				SetValue = SetValue,
 				IsAutoLoadInput = config.IsAutoLoadInput,
 			})
 
-			return createElement(Input, "Input", config, {
+			return CreateElement(Input, "Input", config, {
 				SetValue = SetValue,
 				GetValue = GetInputValue,
 			})
 		end
 
-		function tabMethods.Keybind(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.Keybind(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
 			local KeybindFrame = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -5607,7 +5607,7 @@ function Solace.Create(config)
 				Parent = KeybindFrame,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -120, 0, 16),
-				Position = hasDescription and UDim2.new(0, 10, 0, 8) or UDim2.new(0, 10, 0, 15),
+				Position = HasDescription and UDim2.new(0, 10, 0, 8) or UDim2.new(0, 10, 0, 15),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -5616,7 +5616,7 @@ function Solace.Create(config)
 				ZIndex = 2,
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = KeybindFrame,
 					BackgroundTransparency = 1,
@@ -5658,11 +5658,11 @@ function Solace.Create(config)
 				MouseButton3 = "MB3",
 			}
 
-			local function FormatKey(keyName)
-				if not keyName or keyName == "" or keyName == "None" then
+			local function FormatKey(KeyName)
+				if not KeyName or KeyName == "" or KeyName == "None" then
 					return "None"
 				end
-				return KeyLabels[keyName] or keyName
+				return KeyLabels[KeyName] or KeyName
 			end
 
 			local function ResolveDefault(default)
@@ -5689,11 +5689,11 @@ function Solace.Create(config)
 						return map[default]
 					end
 					for _, candidate in ipairs({ default, string.upper(default) }) do
-						local ok, keyCode = pcall(function()
+						local ok, KeyCode = pcall(function()
 							return Enum.KeyCode[candidate]
 						end)
-						if ok and keyCode then
-							return keyCode.Name
+						if ok and KeyCode then
+							return KeyCode.Name
 						end
 					end
 					return default
@@ -5735,9 +5735,9 @@ function Solace.Create(config)
 			Solace.Instance("UIGradient", {
 				Parent = KeyAccent,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+					ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 					ColorSequenceKeypoint.new(0.5, Solace.Accent),
-					ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
+					ColorSequenceKeypoint.new(1, DarkenColor(Solace.Accent)),
 				}),
 			})
 
@@ -5793,21 +5793,21 @@ function Solace.Create(config)
 						return
 					end
 
-					local keyName = nil
+					local KeyName = nil
 					if input.UserInputType == Enum.UserInputType.Keyboard then
 						if input.KeyCode ~= Enum.KeyCode.Unknown then
-							keyName = input.KeyCode.Name
+							KeyName = input.KeyCode.Name
 						end
 					elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-						keyName = "MouseButton1"
+						KeyName = "MouseButton1"
 					elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-						keyName = "MouseButton2"
+						KeyName = "MouseButton2"
 					elseif input.UserInputType == Enum.UserInputType.MouseButton3 then
-						keyName = "MouseButton3"
+						KeyName = "MouseButton3"
 					end
 
-					if keyName then
-						CurrentKey = keyName
+					if KeyName then
+						CurrentKey = KeyName
 						StopListening()
 						if not HoldMode then
 							task.spawn(function()
@@ -5821,33 +5821,33 @@ function Solace.Create(config)
 						end
 					end
 				end)
-				trackConnection(ListeningConnection)
+				TrackConnection(ListeningConnection)
 			end
 
-			trackConnection(KeyButton.MouseButton1Click:Connect(function()
+			TrackConnection(KeyButton.MouseButton1Click:Connect(function()
 				StartListening()
 			end))
 
-			trackConnection(KeyButton.MouseEnter:Connect(function()
+			TrackConnection(KeyButton.MouseEnter:Connect(function()
 				if not IsListening then
 					local tween = TweenService:Create(
 						KeyPill,
 						TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 						{ BackgroundTransparency = 0.4 }
 					)
-					trackTween(tween)
+					TrackTween(tween)
 					tween:Play()
 				end
 			end))
 
-			trackConnection(KeyButton.MouseLeave:Connect(function()
+			TrackConnection(KeyButton.MouseLeave:Connect(function()
 				if not IsListening then
 					local tween = TweenService:Create(
 						KeyPill,
 						TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 						{ BackgroundTransparency = 0.55 }
 					)
-					trackTween(tween)
+					TrackTween(tween)
 					tween:Play()
 				end
 			end))
@@ -5867,8 +5867,8 @@ function Solace.Create(config)
 				end
 			end
 
-			trackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-				if IsListening or gameProcessed then
+			TrackConnection(UserInputService.InputBegan:Connect(function(input, GameProcessed)
+				if IsListening or GameProcessed then
 					return
 				end
 				if UserInputService:GetFocusedTextBox() then
@@ -5890,7 +5890,7 @@ function Solace.Create(config)
 				end
 			end))
 
-			trackConnection(UserInputService.InputEnded:Connect(function(input)
+			TrackConnection(UserInputService.InputEnded:Connect(function(input)
 				if not HoldMode or not IsHolding then
 					return
 				end
@@ -5902,8 +5902,8 @@ function Solace.Create(config)
 				end
 			end))
 
-			local function SetValue(newKey)
-				CurrentKey = ResolveDefault(newKey)
+			local function SetValue(NewKey)
+				CurrentKey = ResolveDefault(NewKey)
 				if not IsListening then
 					KeyLabel.Text = FormatKey(CurrentKey)
 					KeyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -5914,25 +5914,25 @@ function Solace.Create(config)
 				return CurrentKey
 			end
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Keybind",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = KeybindFrame,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = GetValue,
 				SetValue = SetValue,
 			})
 
-			return createElement(KeybindFrame, "Keybind", config, {
+			return CreateElement(KeybindFrame, "Keybind", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 				SetKey = SetValue,
@@ -5940,25 +5940,25 @@ function Solace.Create(config)
 			})
 		end
 
-		function tabMethods.ColorPicker(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local hasDescription = config.Description and config.Description ~= ""
-			local frameHeight = 46
+		function TabMethods.ColorPicker(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local HasDescription = config.Description and config.Description ~= ""
+			local FrameHeight = 46
 
-			local CurrentColor = parseColor(config.Default) or Color3.fromRGB(255, 255, 255)
+			local CurrentColor = ParseColor(config.Default) or Color3.fromRGB(255, 255, 255)
 			local HasTransparency = config.Transparency ~= nil
 			local CurrentTransparency = HasTransparency and math.clamp(tonumber(config.Transparency) or 0, 0, 1) or nil
 
 			local PickerFrame = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, frameHeight),
+				Size = UDim2.new(1, 0, 0, FrameHeight),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -5970,7 +5970,7 @@ function Solace.Create(config)
 				Parent = PickerFrame,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -60, 1, 0),
-				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
+				Position = HasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
 				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -5979,7 +5979,7 @@ function Solace.Create(config)
 				ZIndex = 2,
 			})
 
-			if hasDescription then
+			if HasDescription then
 				Solace.Instance("TextLabel", {
 					Parent = PickerFrame,
 					BackgroundTransparency = 1,
@@ -6009,7 +6009,7 @@ function Solace.Create(config)
 					Parent = SwatchHolder,
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, 0, 1, 0),
-					Image = checkerImage,
+					Image = CheckerImage,
 					ImageTransparency = 0.45,
 					ScaleType = Enum.ScaleType.Tile,
 					TileSize = UDim2.fromOffset(40, 40),
@@ -6037,14 +6037,14 @@ function Solace.Create(config)
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			})
 
-			local function ApplyValue(color, transparency, fireCallback)
+			local function ApplyValue(color, transparency, ShouldFire)
 				CurrentColor = color
 				if HasTransparency then
 					CurrentTransparency = math.clamp(tonumber(transparency) or CurrentTransparency or 0, 0, 1)
 				end
 				Swatch.BackgroundColor3 = CurrentColor
 				Swatch.BackgroundTransparency = CurrentTransparency or 0
-				if fireCallback then
+				if ShouldFire then
 					local color3, alpha = CurrentColor, CurrentTransparency
 					task.spawn(function()
 						Solace.Callback(config.Callback, color3, alpha)
@@ -6052,37 +6052,37 @@ function Solace.Create(config)
 				end
 			end
 
-			local dialogOpen = false
+			local DialogOpen = false
 
 			local function OpenDialog()
-				if dialogOpen then
+				if DialogOpen then
 					return
 				end
-				dialogOpen = true
+				DialogOpen = true
 
 				local hue, sat, vib = CurrentColor:ToHSV()
 				local alpha = CurrentTransparency or 0
-				local dialogConnections = {}
-				local dragMode = nil
+				local DialogConnections = {}
+				local DragMode = nil
 
 				local function track(connection)
-					table.insert(dialogConnections, connection)
-					return trackConnection(connection)
+					table.insert(DialogConnections, connection)
+					return TrackConnection(connection)
 				end
 
 				local padding = 14
 				local top = 34
-				local mapSize = Vector2.new(160, 158)
-				local barHeight = 192
-				local hueX = 180
-				local alphaX = 200
-				local inputsX = HasTransparency and 226 or 206
-				local fieldWidth = 128
-				local fieldHeight = 32
-				local previewY = top + mapSize.Y + 10
-				local buttonsY = top + barHeight + 12
-				local contentWidth = inputsX + fieldWidth
-				local contentHeight = buttonsY + 34
+				local MapSize = Vector2.new(160, 158)
+				local BarHeight = 192
+				local HueX = 180
+				local AlphaX = 200
+				local InputsX = HasTransparency and 226 or 206
+				local FieldWidth = 128
+				local FieldHeight = 32
+				local PreviewY = top + MapSize.Y + 10
+				local ButtonsY = top + BarHeight + 12
+				local ContentWidth = InputsX + FieldWidth
+				local ContentHeight = ButtonsY + 34
 
 				local Overlay = Solace.Instance("TextButton", {
 					Parent = Main,
@@ -6103,7 +6103,7 @@ function Solace.Create(config)
 					BorderSizePixel = 0,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.new(0, contentWidth + padding * 2, 0, contentHeight + padding * 2),
+					Size = UDim2.new(0, ContentWidth + padding * 2, 0, ContentHeight + padding * 2),
 					Active = true,
 					ZIndex = 201,
 				})
@@ -6151,30 +6151,30 @@ function Solace.Create(config)
 				local ColorMap = Solace.Instance("ImageLabel", {
 					Parent = Content,
 					Position = UDim2.new(0, 0, 0, top),
-					Size = UDim2.fromOffset(mapSize.X, mapSize.Y),
-					Image = saturationImage,
+					Size = UDim2.fromOffset(MapSize.X, MapSize.Y),
+					Image = SaturationImage,
 					BorderSizePixel = 0,
 					ZIndex = 203,
 				})
 				Solace.Instance("UICorner", { Parent = ColorMap, CornerRadius = UDim.new(0, 8) })
 				local MapKnob = CreateKnob(ColorMap)
 
-				local hueKeypoints = {}
+				local HueKeypoints = {}
 				for index = 0, 10 do
-					table.insert(hueKeypoints, ColorSequenceKeypoint.new(index / 10, Color3.fromHSV(index / 10, 1, 1)))
+					table.insert(HueKeypoints, ColorSequenceKeypoint.new(index / 10, Color3.fromHSV(index / 10, 1, 1)))
 				end
 				local HueBar = Solace.Instance("Frame", {
 					Parent = Content,
 					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 					BorderSizePixel = 0,
-					Position = UDim2.new(0, hueX, 0, top),
-					Size = UDim2.fromOffset(6, barHeight),
+					Position = UDim2.new(0, HueX, 0, top),
+					Size = UDim2.fromOffset(6, BarHeight),
 					ZIndex = 203,
 				})
 				Solace.Instance("UICorner", { Parent = HueBar, CornerRadius = UDim.new(1, 0) })
 				Solace.Instance(
 					"UIGradient",
-					{ Parent = HueBar, Color = ColorSequence.new(hueKeypoints), Rotation = 90 }
+					{ Parent = HueBar, Color = ColorSequence.new(HueKeypoints), Rotation = 90 }
 				)
 				local HueKnob = CreateKnob(HueBar)
 
@@ -6183,21 +6183,21 @@ function Solace.Create(config)
 					AlphaBar = Solace.Instance("Frame", {
 						Parent = Content,
 						BackgroundTransparency = 1,
-						Position = UDim2.new(0, alphaX, 0, top),
-						Size = UDim2.fromOffset(6, barHeight),
+						Position = UDim2.new(0, AlphaX, 0, top),
+						Size = UDim2.fromOffset(6, BarHeight),
 						ZIndex = 203,
 					})
-					local alphaChecker = Solace.Instance("ImageLabel", {
+					local AlphaChecker = Solace.Instance("ImageLabel", {
 						Parent = AlphaBar,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(1, 0, 1, 0),
-						Image = checkerImage,
+						Image = CheckerImage,
 						ImageTransparency = 0.45,
 						ScaleType = Enum.ScaleType.Tile,
 						TileSize = UDim2.fromOffset(40, 40),
 						ZIndex = 203,
 					})
-					Solace.Instance("UICorner", { Parent = alphaChecker, CornerRadius = UDim.new(1, 0) })
+					Solace.Instance("UICorner", { Parent = AlphaChecker, CornerRadius = UDim.new(1, 0) })
 					AlphaFill = Solace.Instance("Frame", {
 						Parent = AlphaBar,
 						BorderSizePixel = 0,
@@ -6220,9 +6220,9 @@ function Solace.Create(config)
 					local checker = Solace.Instance("ImageLabel", {
 						Parent = Content,
 						BackgroundTransparency = 1,
-						Position = UDim2.new(0, x, 0, previewY),
+						Position = UDim2.new(0, x, 0, PreviewY),
 						Size = UDim2.fromOffset(75, 24),
-						Image = checkerImage,
+						Image = CheckerImage,
 						ImageTransparency = 0.45,
 						ScaleType = Enum.ScaleType.Tile,
 						TileSize = UDim2.fromOffset(40, 40),
@@ -6245,8 +6245,8 @@ function Solace.Create(config)
 				local Fields = Solace.Instance("Frame", {
 					Parent = Content,
 					BackgroundTransparency = 1,
-					Position = UDim2.new(0, inputsX, 0, top),
-					Size = UDim2.fromOffset(fieldWidth, barHeight),
+					Position = UDim2.new(0, InputsX, 0, top),
+					Size = UDim2.fromOffset(FieldWidth, BarHeight),
 					ZIndex = 202,
 				})
 				Solace.Instance("UIListLayout", {
@@ -6261,7 +6261,7 @@ function Solace.Create(config)
 						BackgroundColor3 = Solace.ElementColor,
 						BackgroundTransparency = 0.55,
 						BorderSizePixel = 0,
-						Size = UDim2.fromOffset(fieldWidth, fieldHeight),
+						Size = UDim2.fromOffset(FieldWidth, FieldHeight),
 						LayoutOrder = order,
 						ZIndex = 203,
 					})
@@ -6278,9 +6278,9 @@ function Solace.Create(config)
 					Solace.Instance("UIGradient", {
 						Parent = accent,
 						Color = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+							ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 							ColorSequenceKeypoint.new(0.5, Solace.Accent),
-							ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
+							ColorSequenceKeypoint.new(1, DarkenColor(Solace.Accent)),
 						}),
 					})
 					Solace.Instance("TextLabel", {
@@ -6342,13 +6342,13 @@ function Solace.Create(config)
 				end
 
 				local function CloseDialog()
-					for _, connection in ipairs(dialogConnections) do
+					for _, connection in ipairs(DialogConnections) do
 						if connection.Connected then
 							connection:Disconnect()
 						end
 					end
 					Overlay:Destroy()
-					dialogOpen = false
+					DialogOpen = false
 				end
 
 				local function PointerPosition(input)
@@ -6356,33 +6356,33 @@ function Solace.Create(config)
 					return Vector2.new(input.Position.X + inset.X, input.Position.Y + inset.Y)
 				end
 
-				local function RelativePosition(guiObject, input)
+				local function RelativePosition(GuiObject, input)
 					local position = PointerPosition(input)
-					local relative = (position - guiObject.AbsolutePosition) / guiObject.AbsoluteSize
+					local relative = (position - GuiObject.AbsolutePosition) / GuiObject.AbsoluteSize
 					return math.clamp(relative.X, 0, 1), math.clamp(relative.Y, 0, 1)
 				end
 
 				local function UpdateFromPointer(input)
-					if dragMode == "SatVib" then
+					if DragMode == "SatVib" then
 						local x, y = RelativePosition(ColorMap, input)
 						sat, vib = x, 1 - y
-					elseif dragMode == "Hue" then
+					elseif DragMode == "Hue" then
 						local _, y = RelativePosition(HueBar, input)
 						hue = y
-					elseif dragMode == "Alpha" then
+					elseif DragMode == "Alpha" then
 						local _, y = RelativePosition(AlphaBar, input)
 						alpha = 1 - y
 					end
 					UpdateDialog()
 				end
 
-				local function BindDrag(guiObject, mode)
-					track(guiObject.InputBegan:Connect(function(input)
+				local function BindDrag(GuiObject, mode)
+					track(GuiObject.InputBegan:Connect(function(input)
 						if
 							input.UserInputType == Enum.UserInputType.MouseButton1
 							or input.UserInputType == Enum.UserInputType.Touch
 						then
-							dragMode = mode
+							DragMode = mode
 							UpdateFromPointer(input)
 						end
 					end))
@@ -6396,7 +6396,7 @@ function Solace.Create(config)
 
 				track(UserInputService.InputChanged:Connect(function(input)
 					if
-						dragMode
+						DragMode
 						and (
 							input.UserInputType == Enum.UserInputType.MouseMovement
 							or input.UserInputType == Enum.UserInputType.Touch
@@ -6411,13 +6411,13 @@ function Solace.Create(config)
 						input.UserInputType == Enum.UserInputType.MouseButton1
 						or input.UserInputType == Enum.UserInputType.Touch
 					then
-						dragMode = nil
+						DragMode = nil
 					end
 				end))
 
-				track(HexField.FocusLost:Connect(function(enterPressed)
-					if enterPressed then
-						local color = parseColor(HexField.Text)
+				track(HexField.FocusLost:Connect(function(EnterPressed)
+					if EnterPressed then
+						local color = ParseColor(HexField.Text)
 						if color then
 							hue, sat, vib = color:ToHSV()
 						end
@@ -6426,8 +6426,8 @@ function Solace.Create(config)
 				end))
 
 				for _, channel in ipairs({ { RedField, "R" }, { GreenField, "G" }, { BlueField, "B" } }) do
-					track(channel[1].FocusLost:Connect(function(enterPressed)
-						if enterPressed then
+					track(channel[1].FocusLost:Connect(function(EnterPressed)
+						if EnterPressed then
 							local color = Color3.fromHSV(hue, sat, vib)
 							local rgb = {
 								R = math.floor(color.R * 255 + 0.5),
@@ -6442,8 +6442,8 @@ function Solace.Create(config)
 				end
 
 				if AlphaField then
-					track(AlphaField.FocusLost:Connect(function(enterPressed)
-						if enterPressed then
+					track(AlphaField.FocusLost:Connect(function(EnterPressed)
+						if EnterPressed then
 							local opacity = math.clamp(tonumber((AlphaField.Text:gsub("%%", ""))) or 0, 0, 100)
 							alpha = 1 - opacity / 100
 						end
@@ -6454,7 +6454,7 @@ function Solace.Create(config)
 				local Buttons = Solace.Instance("Frame", {
 					Parent = Content,
 					BackgroundTransparency = 1,
-					Position = UDim2.new(0, 0, 0, buttonsY),
+					Position = UDim2.new(0, 0, 0, ButtonsY),
 					Size = UDim2.new(1, 0, 0, 34),
 					ZIndex = 202,
 				})
@@ -6485,13 +6485,13 @@ function Solace.Create(config)
 				end)
 
 				UpdateDialog()
-				animateOpen(Dialog)
+				AnimateOpen(Dialog)
 			end
 
-			trackConnection(Swatch.MouseButton1Click:Connect(OpenDialog))
+			TrackConnection(Swatch.MouseButton1Click:Connect(OpenDialog))
 
 			local function SetValue(value, transparency)
-				local color = parseColor(value)
+				local color = ParseColor(value)
 				if type(value) == "table" and value.Transparency ~= nil then
 					transparency = value.Transparency
 				end
@@ -6508,48 +6508,48 @@ function Solace.Create(config)
 				Solace.Callback(config.Callback, CurrentColor, CurrentTransparency)
 			end)
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "ColorPicker",
 				Name = config.Name,
-				Id = getElementId(config),
+				Id = GetElementId(config),
 				Instance = PickerFrame,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			table.insert(Solace.SavedElements, {
 				Element = element,
-				TabName = Tabs[tabIndex].Name,
+				TabName = Tabs[TabIndex].Name,
 				GetValue = function()
 					return { Color = "#" .. CurrentColor:ToHex(), Transparency = CurrentTransparency }
 				end,
 				SetValue = SetValue,
 			})
 
-			return createElement(PickerFrame, "ColorPicker", config, {
+			return CreateElement(PickerFrame, "ColorPicker", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
 		end
 
-		tabMethods.Colorpicker = tabMethods.ColorPicker
+		TabMethods.Colorpicker = TabMethods.ColorPicker
 
-		function tabMethods.Label(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
+		function TabMethods.Label(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
 
 			local LabelFrame = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 40),
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -6557,28 +6557,28 @@ function Solace.Create(config)
 				CornerRadius = UDim.new(0, 16),
 			})
 
-			local iconOffset = 0
+			local IconOffset = 0
 			if config.Icon then
-				local resolvedIcon = getIcon(config.Icon)
-				if resolvedIcon then
+				local ResolvedIcon = GetIcon(config.Icon)
+				if ResolvedIcon then
 					Solace.Instance("ImageLabel", {
 						Parent = LabelFrame,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(0, 18, 0, 18),
 						Position = UDim2.new(0, 10, 0.5, -9),
-						Image = resolvedIcon,
+						Image = ResolvedIcon,
 						ImageColor3 = Color3.fromRGB(180, 180, 180),
 						ZIndex = 2,
 					})
-					iconOffset = 33
+					IconOffset = 33
 				end
 			end
 
 			local LabelText = Solace.Instance("TextLabel", {
 				Parent = LabelFrame,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -20 - iconOffset, 1, 0),
-				Position = UDim2.new(0, 10 + iconOffset, 0, 0),
+				Size = UDim2.new(1, -20 - IconOffset, 1, 0),
+				Position = UDim2.new(0, 10 + IconOffset, 0, 0),
 				FontFace = Solace.Font,
 				Text = config.Name or "Label",
 				TextColor3 = Color3.fromRGB(240, 240, 240),
@@ -6588,11 +6588,11 @@ function Solace.Create(config)
 				ZIndex = 2,
 			})
 
-			local function SetText(newText)
-				LabelText.Text = tostring(newText)
+			local function SetText(NewText)
+				LabelText.Text = tostring(NewText)
 			end
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Label",
@@ -6600,13 +6600,13 @@ function Solace.Create(config)
 				Instance = LabelFrame,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
 			local function GetText()
 				return LabelText.Text
 			end
 
-			return createElement(LabelFrame, "Label", config, {
+			return CreateElement(LabelFrame, "Label", config, {
 				SetValue = SetText,
 				GetValue = GetText,
 				SetText = SetText,
@@ -6614,41 +6614,41 @@ function Solace.Create(config)
 			})
 		end
 
-		function tabMethods.Section(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
+		function TabMethods.Section(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
 
 			local Section = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 26),
 				ZIndex = 2,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 				BorderSizePixel = 0,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				Name = "Section",
 			})
 
-			local iconOffset = 0
+			local IconOffset = 0
 			local SectionIcon = nil
 			if config.Icon then
-				local resolvedIcon = getIcon(config.Icon)
-				if resolvedIcon then
-					local useGradient = config.IconGradient and config.IconGradient.Enabled
+				local ResolvedIcon = GetIcon(config.Icon)
+				if ResolvedIcon then
+					local UseGradient = config.IconGradient and config.IconGradient.Enabled
 					SectionIcon = Solace.Instance("ImageLabel", {
 						Parent = Section,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(0, 20, 0, 20),
 						Position = config.Center and UDim2.new(0.5, -40, 0.5, -10) or UDim2.new(0, 0, 0.5, -10),
-						Image = resolvedIcon,
-						ImageColor3 = useGradient and Color3.fromRGB(255, 255, 255)
+						Image = ResolvedIcon,
+						ImageColor3 = UseGradient and Color3.fromRGB(255, 255, 255)
 							or (config.IconColor or Color3.fromRGB(255, 255, 255)),
 						ZIndex = 2,
 					})
 
-					if useGradient then
+					if UseGradient then
 						Solace.Instance("UIGradient", {
 							Parent = SectionIcon,
 							Color = config.IconGradient.Color or ColorSequence.new({
@@ -6658,15 +6658,15 @@ function Solace.Create(config)
 							Rotation = config.IconGradient.Rotation or 0,
 						})
 					end
-					iconOffset = config.Center and 0 or 25
+					IconOffset = config.Center and 0 or 25
 				end
 			end
 
 			local SectionLabel = Solace.Instance("TextLabel", {
 				Parent = Section,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -20 - iconOffset, 1, 0),
-				Position = config.Center and UDim2.new(0, 10, 0, 0) or UDim2.new(0, iconOffset, 0, 0),
+				Size = UDim2.new(1, -20 - IconOffset, 1, 0),
+				Position = config.Center and UDim2.new(0, 10, 0, 0) or UDim2.new(0, IconOffset, 0, 0),
 				FontFace = Solace.BoldFont,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -6680,7 +6680,7 @@ function Solace.Create(config)
 				SectionIcon.Position = UDim2.new(0.5, -15 - (SectionLabel.TextBounds.X / 2), 0.5, -10)
 			end
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Section",
@@ -6688,23 +6688,23 @@ function Solace.Create(config)
 				Instance = Section,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
-			return createElement(Section, "Section", config, {})
+			return CreateElement(Section, "Section", config, {})
 		end
 
-		function tabMethods.Paragraph(config)
-			config = applyAliases(config)
-			local targetContainer = getContainer()
-			local layoutOrder = nextOrder()
-			local formatText = config.FormatText or false
+		function TabMethods.Paragraph(config)
+			config = ApplyAliases(config)
+			local TargetContainer = GetContainer()
+			local Order = NextOrder()
+			local FormatText = config.FormatText or false
 
 			local function ApplyLineBreaks(text)
 				return string.gsub(text, " / ", "\n")
 			end
 
 			local function ApplyFormatting(text)
-				if not formatText then
+				if not FormatText then
 					return text
 				end
 				text = string.gsub(text, "%*%*(.-)%*%*", '<font color="rgb(255, 255, 255)"><b>%1</b></font>')
@@ -6715,7 +6715,7 @@ function Solace.Create(config)
 			end
 
 			local ParagraphFrame = Solace.Instance("Frame", {
-				Parent = targetContainer,
+				Parent = TargetContainer,
 				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
@@ -6723,7 +6723,7 @@ function Solace.Create(config)
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				ZIndex = 1,
-				LayoutOrder = layoutOrder,
+				LayoutOrder = Order,
 			})
 
 			Solace.Instance("UICorner", {
@@ -6757,7 +6757,7 @@ function Solace.Create(config)
 				TextWrapped = true,
 				TextTruncate = Enum.TextTruncate.None,
 				AutomaticSize = Enum.AutomaticSize.Y,
-				RichText = formatText,
+				RichText = FormatText,
 				ZIndex = 2,
 			})
 
@@ -6766,15 +6766,15 @@ function Solace.Create(config)
 				PaddingBottom = UDim.new(0, 10),
 			})
 
-			local function SetTitle(newTitle)
-				TitleLabel.Text = tostring(newTitle)
+			local function SetTitle(NewTitle)
+				TitleLabel.Text = tostring(NewTitle)
 			end
 
-			local function SetContent(newContent)
-				Content.Text = ApplyFormatting(ApplyLineBreaks(tostring(newContent)))
+			local function SetContent(NewContent)
+				Content.Text = ApplyFormatting(ApplyLineBreaks(tostring(NewContent)))
 			end
 
-			targetContainer.CanvasPosition = Vector2.zero
+			TargetContainer.CanvasPosition = Vector2.zero
 
 			local element = {
 				Type = "Paragraph",
@@ -6782,9 +6782,9 @@ function Solace.Create(config)
 				Instance = ParagraphFrame,
 			}
 
-			table.insert(Tabs[tabIndex].Elements, element)
+			table.insert(Tabs[TabIndex].Elements, element)
 
-			return createElement(ParagraphFrame, "Paragraph", config, {
+			return CreateElement(ParagraphFrame, "Paragraph", config, {
 				SetName = SetTitle,
 				SetDescription = SetContent,
 				SetTitle = SetTitle,
@@ -6793,15 +6793,15 @@ function Solace.Create(config)
 		end
 
 		if config.Name and string.lower(config.Name) == "settings" then
-			tabMethods.Section({
+			TabMethods.Section({
 				Name = "Configuration",
 			})
 
-			local function hasConfig(name)
+			local function HasConfig(name)
 				return name ~= nil and name ~= "" and table.find(Solace.Configs, name) ~= nil
 			end
 
-			local nameInput = tabMethods.Input({
+			local NameInput = TabMethods.Input({
 				Name = "Config Name",
 				Placeholder = "Enter Name",
 				Default = Solace.ActiveConfig,
@@ -6812,39 +6812,39 @@ function Solace.Create(config)
 
 			Solace.RefreshConfigs()
 
-			local startupButton
-			local configDropdown = tabMethods.Dropdown({
+			local StartupButton
+			local ConfigDropdown = TabMethods.Dropdown({
 				Name = "Saved Configs",
 				Options = Solace.Configs,
 				Default = Solace.Configs[1] or "",
 				Callback = function(selected)
-					nameInput.SetValue(selected)
+					NameInput.SetValue(selected)
 					Solace.ActiveConfig = selected
 				end,
 			})
 
-			local function saveConfig()
+			local function SaveConfig()
 				local success, result = Solace.SaveConfig(Solace.ActiveConfig)
 				if success then
-					configDropdown.SetOptions(Solace.Configs)
-					configDropdown.SetValue(Solace.ActiveConfig)
+					ConfigDropdown.SetOptions(Solace.Configs)
+					ConfigDropdown.SetValue(Solace.ActiveConfig)
 				else
 					print("Could not save config: " .. tostring(result))
 				end
 			end
 
-			tabMethods.Button({
+			TabMethods.Button({
 				Name = "Save New Config",
 				Callback = function()
-					if hasConfig(Solace.ActiveConfig) then
+					if HasConfig(Solace.ActiveConfig) then
 						print("Config '" .. Solace.ActiveConfig .. "' already exists. Use 'Overwrite Config' instead")
 						return
 					end
-					saveConfig()
+					SaveConfig()
 				end,
 			})
 
-			tabMethods.Button({
+			TabMethods.Button({
 				Name = "Load Config",
 				Callback = function()
 					local success, result = Solace.LoadConfig(Solace.ActiveConfig)
@@ -6854,67 +6854,67 @@ function Solace.Create(config)
 				end,
 			})
 
-			tabMethods.Button({
+			TabMethods.Button({
 				Name = "Overwrite Config",
 				Callback = function()
-					if not hasConfig(Solace.ActiveConfig) then
+					if not HasConfig(Solace.ActiveConfig) then
 						print("Select an existing config to overwrite")
 						return
 					end
-					saveConfig()
+					SaveConfig()
 				end,
 			})
 
-			tabMethods.Button({
+			TabMethods.Button({
 				Name = "Delete Config",
 				Callback = function()
-					local deletedConfigName = Solace.ActiveConfig
-					if not hasConfig(deletedConfigName) then
+					local DeletedConfigName = Solace.ActiveConfig
+					if not HasConfig(DeletedConfigName) then
 						print("Select an existing config to delete")
 						return
 					end
 
-					local success, result = Solace.DeleteConfig(deletedConfigName)
+					local success, result = Solace.DeleteConfig(DeletedConfigName)
 					if not success then
 						print("Could not delete config: " .. tostring(result))
 						return
 					end
 
-					if Solace.StartupConfig == deletedConfigName then
+					if Solace.StartupConfig == DeletedConfigName then
 						Solace.StartupConfig = ""
 						Solace.StartupEnabled = false
 						Solace.SaveStartup()
-						startupButton.SetName("Startup Config: None")
+						StartupButton.SetName("Startup Config: None")
 					end
 
-					configDropdown.SetOptions(Solace.Configs)
-					local nextConfig = Solace.Configs[1] or ""
-					nameInput.SetValue(nextConfig)
-					Solace.ActiveConfig = nextConfig
+					ConfigDropdown.SetOptions(Solace.Configs)
+					local NextConfig = Solace.Configs[1] or ""
+					NameInput.SetValue(NextConfig)
+					Solace.ActiveConfig = NextConfig
 				end,
 			})
 
-			if Solace.StartupConfig ~= "" and not hasConfig(Solace.StartupConfig) then
+			if Solace.StartupConfig ~= "" and not HasConfig(Solace.StartupConfig) then
 				Solace.StartupConfig = ""
 				Solace.StartupEnabled = false
 				Solace.SaveStartup()
 			end
 
-			startupButton = tabMethods.Button({
+			StartupButton = TabMethods.Button({
 				Name = "Startup Config: " .. (Solace.StartupConfig ~= "" and Solace.StartupConfig or "None"),
 				Callback = function()
-					if not hasConfig(Solace.ActiveConfig) then
+					if not HasConfig(Solace.ActiveConfig) then
 						print("Select an existing config to load on startup")
 						return
 					end
 					Solace.StartupConfig = Solace.ActiveConfig
 					Solace.StartupEnabled = true
 					Solace.SaveStartup()
-					startupButton.SetName("Startup Config: " .. Solace.ActiveConfig)
+					StartupButton.SetName("Startup Config: " .. Solace.ActiveConfig)
 				end,
 			})
 
-			tabMethods.Toggle({
+			TabMethods.Toggle({
 				Name = "Hide Identity",
 				Default = Solace.HideIdentity,
 				Callback = function(state)
@@ -6924,11 +6924,11 @@ function Solace.Create(config)
 				end,
 			})
 
-			tabMethods.Section({
+			TabMethods.Section({
 				Name = "Interface",
 			})
 
-			tabMethods.Slider({
+			TabMethods.Slider({
 				Name = "UI Scale",
 				Min = 75,
 				Max = 125,
@@ -6937,17 +6937,17 @@ function Solace.Create(config)
 				Suffix = "%",
 				Callback = function(value)
 					Solace.Scale = value / 100
-					local scaleInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-					local scaleTween = TweenService:Create(MainUIScale, scaleInfo, {
+					local ScaleInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+					local ScaleTween = TweenService:Create(MainUIScale, ScaleInfo, {
 						Scale = Solace.Scale,
 					})
-					trackTween(scaleTween)
-					scaleTween:Play()
+					TrackTween(ScaleTween)
+					ScaleTween:Play()
 					Solace.SaveScale()
 				end,
 			})
 
-			tabMethods.Button({
+			TabMethods.Button({
 				Name = "Unload UI",
 				Callback = function()
 					Window.Destroy()
@@ -6962,7 +6962,7 @@ function Solace.Create(config)
 			})
 		end
 
-		local addMethods = {
+		local AddMethods = {
 			Button = "AddButton",
 			Toggle = "AddToggle",
 			Checkbox = "AddCheckbox",
@@ -6976,9 +6976,9 @@ function Solace.Create(config)
 			Paragraph = "AddParagraph",
 		}
 
-		for elementName, methodName in pairs(addMethods) do
-			local buildElement = tabMethods[elementName]
-			tabMethods[methodName] = function(id, options)
+		for ElementName, MethodName in pairs(AddMethods) do
+			local BuildElement = TabMethods[ElementName]
+			TabMethods[MethodName] = function(id, options)
 				if type(id) == "table" then
 					options = id
 					id = nil
@@ -6987,25 +6987,25 @@ function Solace.Create(config)
 				options.Name = options.Name or options.Title
 				options.Id = options.Id or id
 
-				local changeListeners = {}
-				local userCallback = options.Callback
+				local ChangeListeners = {}
+				local UserCallback = options.Callback
 				options.Callback = function(...)
-					if userCallback then
-						userCallback(...)
+					if UserCallback then
+						UserCallback(...)
 					end
-					for _, listener in ipairs(changeListeners) do
+					for _, listener in ipairs(ChangeListeners) do
 						Solace.Callback(listener, ...)
 					end
 				end
 
-				local element = buildElement(options)
+				local element = BuildElement(options)
 				if element then
 					element.OnChanged = function(first, listener)
 						if first ~= element then
 							listener = first
 						end
 						if type(listener) == "function" then
-							table.insert(changeListeners, listener)
+							table.insert(ChangeListeners, listener)
 						end
 					end
 					if options.Id then
@@ -7016,11 +7016,11 @@ function Solace.Create(config)
 			end
 		end
 
-		for name, fn in pairs(tabMethods) do
-			tabMethods[name] = allowColonCall(tabMethods, fn)
+		for name, fn in pairs(TabMethods) do
+			TabMethods[name] = AllowColonCall(TabMethods, fn)
 		end
 
-		return tabMethods
+		return TabMethods
 	end
 
 	local function SelectDefaultTab()
@@ -7028,22 +7028,22 @@ function Solace.Create(config)
 			return
 		end
 
-		local targetTabIndex = nil
+		local TargetTabIndex = nil
 
 		if DefaultTab ~= nil and Tabs[DefaultTab] then
-			targetTabIndex = DefaultTab
+			TargetTabIndex = DefaultTab
 		else
 			for idx in pairs(Tabs) do
-				if targetTabIndex == nil or idx < targetTabIndex then
-					targetTabIndex = idx
+				if TargetTabIndex == nil or idx < TargetTabIndex then
+					TargetTabIndex = idx
 				end
 			end
 		end
 
-		if targetTabIndex and Tabs[targetTabIndex] then
+		if TargetTabIndex and Tabs[TargetTabIndex] then
 			task.spawn(function()
 				task.wait()
-				Tabs[targetTabIndex].Select()
+				Tabs[TargetTabIndex].Select()
 			end)
 		end
 	end
@@ -7082,7 +7082,7 @@ function Solace.Create(config)
 	end
 
 	for name, fn in pairs(Window) do
-		Window[name] = allowColonCall(Window, fn)
+		Window[name] = AllowColonCall(Window, fn)
 	end
 
 	return Window
@@ -7092,7 +7092,7 @@ Solace.CreateWindow = Solace.Create
 
 for name, fn in pairs(Solace) do
 	if type(fn) == "function" then
-		Solace[name] = allowColonCall(Solace, fn)
+		Solace[name] = AllowColonCall(Solace, fn)
 	end
 end
 
