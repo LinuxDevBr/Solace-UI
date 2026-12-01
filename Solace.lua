@@ -3427,10 +3427,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		TabSelector.Position = UDim2.new(0, x, 0, value + 18)
 		local now = tick()
 		local deltaTime = math.max(now - LastSelectorTime, 1 / 240)
-		if LastSelectorValue ~= nil then
-			SelectorSizeMotor.SetGoal((math.abs(value - LastSelectorValue) / (deltaTime * 60)) + 16)
-			LastSelectorValue = value
-		end
+		SelectorSizeMotor.SetGoal((math.abs(value - LastSelectorValue) / (deltaTime * 60)) + 16)
+		LastSelectorValue = value
 		LastSelectorTime = now
 	end)
 
@@ -3601,11 +3599,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			BorderColor3 = Color3.fromRGB(55, 55, 55),
 			BorderSizePixel = 0,
 			Size = UDim2.new(1, 8, 0, 36),
-			Position = UDim2.new(0, -4, 0, 0),
-			FontFace = Solace.Font,
 			Text = "",
-			TextColor3 = Color3.fromRGB(240, 240, 240),
-			TextSize = 14,
 			ZIndex = 2,
 			AutoButtonColor = false,
 			LayoutOrder = tabIndex * 2,
@@ -3614,13 +3608,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Solace.Instance("UICorner", {
 			Parent = TabBtn,
 			CornerRadius = UDim.new(0, 9),
-		})
-
-		Solace.Instance("UIStroke", {
-			Parent = TabBtn,
-			Color = Color3.fromRGB(55, 55, 55),
-			Thickness = 0,
-			Transparency = 0.5,
 		})
 
 		local TabIcon
@@ -3691,7 +3678,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			CanvasPosition = Vector2.zero,
 		})
 
-		local ContainerListLayout = Solace.Instance("UIListLayout", {
+		Solace.Instance("UIListLayout", {
 			Parent = Container,
 			Padding = UDim.new(0, 2),
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
@@ -3755,27 +3742,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					end
 				end)
 
-				oldTab.Text.TextTransparency = 0
 				oldTab.Text.TextColor3 = Color3.fromRGB(130, 130, 130)
-
 				oldTab.Button.BackgroundColor3 = Solace.ElementColor
 				oldTab.Button.BackgroundTransparency = 1
-				oldTab.Button.BorderSizePixel = 0
-				oldTab.Button.BorderColor3 = Color3.fromRGB(55, 55, 55)
-
-				local oldBtnGradient = oldTab.Button:FindFirstChildOfClass("UIGradient")
-				if oldBtnGradient then
-					oldBtnGradient:Destroy()
-				end
-
-				local oldStroke = oldTab.Button:FindFirstChild("UIStroke")
-				if oldStroke then
-					oldStroke.Thickness = 0
-					local strokeGradient = oldStroke:FindFirstChild("UIGradient")
-					if strokeGradient then
-						strokeGradient.Transparency = NumberSequence.new(1)
-					end
-				end
 
 				if oldTab.Icon then
 					local tween = TweenService:Create(oldTab.Icon, tweenInfoShrink, {
@@ -3796,7 +3765,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			else
 				ContainerWrapper.Position = UDim2.new(0, 12, 0, 8)
 			end
-			ContainerWrapper.BackgroundTransparency = 1
 			ContainerWrapper.Visible = true
 
 			if hadPreviousTab then
@@ -3810,7 +3778,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				inTween:Play()
 			end
 
-			TabText.TextTransparency = 0
 			TabText.TextColor3 = Color3.fromRGB(230, 230, 230)
 
 			if hoverTween then
@@ -3820,22 +3787,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			TabBtn.BackgroundColor3 = Solace.TabColor
 			TabBtn.BackgroundTransparency = Solace.TabTransparency
-			TabBtn.BorderSizePixel = 0
-
-			local existingGradient = TabBtn:FindFirstChildOfClass("UIGradient")
-			if existingGradient then
-				existingGradient:Destroy()
-			end
-
-			local tabStroke = TabBtn:FindFirstChild("UIStroke")
-			if tabStroke then
-				tabStroke.Thickness = 0
-
-				local strokeGradient = tabStroke:FindFirstChild("UIGradient")
-				if strokeGradient then
-					strokeGradient:Destroy()
-				end
-			end
 
 			if TabIcon then
 				TabIcon.ImageTransparency = 0
@@ -3902,7 +3853,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			DropdownClosers = {},
 			ContainerWrapper = ContainerWrapper,
 			Container = Container,
-			ContainerListLayout = ContainerListLayout,
 			ElementOrder = 0,
 			Select = SelectTab,
 		}
@@ -3914,7 +3864,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		local tabMethods = {}
 
 		local function getElementContainer()
-			return Tabs[tabIndex].Container, Tabs[tabIndex].ContainerListLayout
+			return Tabs[tabIndex].Container
 		end
 
 		local function nextElementOrder()
@@ -4347,13 +4297,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				CornerRadius = UDim.new(1, 0),
 			})
 
-			Solace.Instance("UIStroke", {
-				Parent = ToggleRail,
-				Color = Color3.fromRGB(55, 55, 55),
-				Thickness = 0,
-				Enabled = false,
-			})
-
 			local ToggleKnob = Solace.Instance("Frame", {
 				Parent = ToggleRail,
 				BackgroundColor3 = Color3.fromRGB(180, 180, 180),
@@ -4381,7 +4324,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local function UpdateToggle()
 				local tweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-				local stroke = ToggleRail:FindFirstChild("UIStroke")
 				local enabled = GetValue()
 				local railTween = TweenService:Create(ToggleRail, tweenInfo, {
 					BackgroundColor3 = enabled and Solace.Accent or Color3.fromRGB(50, 50, 50),
@@ -4390,13 +4332,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Position = enabled and UDim2.new(0, 20, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
 					BackgroundColor3 = enabled and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 180),
 				})
-				if stroke then
-					local strokeTween = TweenService:Create(stroke, tweenInfo, {
-						Thickness = enabled and 0 or 1,
-					})
-					trackTween(strokeTween)
-					strokeTween:Play()
-				end
 				trackTween(railTween)
 				trackTween(knobTween)
 				railTween:Play()
@@ -4522,13 +4457,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				CornerRadius = UDim.new(0, 7),
 			})
 
-			Solace.Instance("UIStroke", {
-				Parent = CheckboxBox,
-				Color = Color3.fromRGB(55, 55, 55),
-				Thickness = 0,
-				Enabled = false,
-			})
-
 			local CheckIcon = Solace.Instance("ImageLabel", {
 				Parent = CheckboxBox,
 				BackgroundTransparency = 1,
@@ -4552,7 +4480,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local function UpdateCheckbox()
 				local tweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-				local stroke = CheckboxBox:FindFirstChild("UIStroke")
 				local checked = GetValue()
 				local boxTween = TweenService:Create(CheckboxBox, tweenInfo, {
 					BackgroundColor3 = checked and Solace.Accent or Color3.fromRGB(50, 50, 50),
@@ -4562,13 +4489,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					iconGoal.ImageColor3 = Color3.fromRGB(255, 255, 255)
 				end
 				local iconTween = TweenService:Create(CheckIcon, tweenInfo, iconGoal)
-				if stroke then
-					local strokeTween = TweenService:Create(stroke, tweenInfo, {
-						Thickness = checked and 0 or 1,
-					})
-					trackTween(strokeTween)
-					strokeTween:Play()
-				end
 				trackTween(boxTween)
 				trackTween(iconTween)
 				boxTween:Play()
@@ -5184,13 +5104,6 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.Instance("UICorner", {
 				Parent = ValueLabel,
 				CornerRadius = UDim.new(0, 8),
-			})
-
-			Solace.Instance("UIStroke", {
-				Parent = ValueLabel,
-				Color = Color3.fromRGB(55, 55, 55),
-				Thickness = 0,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			})
 
 			local FillBar = Solace.Instance("Frame", {
