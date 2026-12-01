@@ -116,50 +116,6 @@ end
 
 local Solace = {}
 
-local LegacyFieldNames = {
-	SafeCallback = "Callback",
-	CustomFontBold = "BoldFont",
-	CustomFont = "Font",
-	AccentColor = "Accent",
-	FrameTransparency = "ElementTransparency",
-	FrameColor = "ElementColor",
-	MainFrameColor = "BackgroundColor",
-	TabSelectedTransparency = "TabTransparency",
-	TabSelectedColor = "TabColor",
-	UITransparency = "Transparency",
-	UIScale = "Scale",
-	SaveableElements = "ConfigElements",
-	CurrentConfig = "ActiveConfig",
-	AutoLoadConfig = "StartupConfig",
-	AutoLoadEnabled = "StartupEnabled",
-	ConfigFolder = "Folder",
-	ActiveNotifications = "Notifications",
-	SavedConfigs = "Configs",
-	SavedResize = "SavedSize",
-	DefaultResize = "DefaultSize",
-	PrivacyEnabled = "HideIdentity",
-	CurrentActiveSlider = "DraggingSlider",
-	BackgroundSettings = "Background",
-	UI = "Gui",
-	SliderElements = "Sliders",
-	NotificationCounter = "NotificationCount",
-	SaveExclusions = "IgnoreList",
-	ConfigSchemaVersion = "ConfigVersion",
-}
-
-setmetatable(Solace, {
-	__index = function(_, key)
-		local newKey = LegacyFieldNames[key]
-		if newKey then
-			return rawget(Solace, newKey)
-		end
-		return nil
-	end,
-	__newindex = function(_, key, value)
-		rawset(Solace, LegacyFieldNames[key] or key, value)
-	end,
-})
-
 local ConfigAliases = {
 	Id = { "Flag" },
 	Default = { "CurrentKeybind" },
