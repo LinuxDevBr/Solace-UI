@@ -1,10 +1,10 @@
-local runningFlagName = "IsRunning"
-local previousInstance = getgenv().SolaceInstance
-if type(previousInstance) == "table" and type(previousInstance.Destroy) == "function" then
-	pcall(previousInstance.Destroy)
+for _, previousSolace in ipairs({ getgenv().Solace, getgenv().SolaceInstance }) do
+	if type(previousSolace) == "table" and type(previousSolace.Destroy) == "function" then
+		pcall(previousSolace.Destroy)
+	end
 end
-
-getgenv()[runningFlagName] = true
+getgenv().SolaceInstance = nil
+getgenv().IsRunning = nil
 
 local safeClone = cloneref or clonereference or function(x)
 	return x
@@ -2830,9 +2830,8 @@ function Solace.Destroy()
 		return
 	end
 	isDestroyed = true
-	getgenv()[runningFlagName] = nil
-	if getgenv().SolaceInstance == Solace then
-		getgenv().SolaceInstance = nil
+	if getgenv().Solace == Solace then
+		getgenv().Solace = nil
 	end
 
 	Solace.SaveResizeSettings()
@@ -7232,6 +7231,6 @@ for name, fn in pairs(Solace) do
 	end
 end
 
-getgenv().SolaceInstance = Solace
+getgenv().Solace = Solace
 
 return Solace
