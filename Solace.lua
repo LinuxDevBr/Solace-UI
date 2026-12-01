@@ -150,6 +150,7 @@ local function applyConfigAliases(config)
 end
 
 local function createElementObject(instance, elementType, config, methods)
+	instance.Name = elementType
 	local handle = { Instance = instance, Type = elementType, Name = config and (config.Name or config.Title) }
 	for key, value in pairs(methods or {}) do
 		handle[key] = allowColonCall(handle, value)
@@ -2189,7 +2190,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	end
 	local parent = getInterfaceParent()
 	local keyGui = Solace.Instance("ScreenGui", {
-		Name = "SolaceKeySystem",
+		Name = "KeySystem",
 		Parent = parent,
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
@@ -2639,7 +2640,7 @@ function Solace.Notify(config)
 	local notificationId = Solace.NotificationCounter
 
 	local NotificationHolder = Solace.Instance("ScreenGui", {
-		Name = "NotificationHolder_" .. notificationId,
+		Name = "Notification",
 		Parent = parent,
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -2863,7 +2864,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local ProtectGui = protectgui or (syn and syn.protect_gui) or function() end
 
 	local SolaceUI = Solace.Instance("ScreenGui", {
-		Name = "SolaceUI",
+		Name = "Solace",
 		Parent = nil,
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -2911,6 +2912,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Active = true,
 		ZIndex = 1,
 	})
+	Main.Name = "Window"
 
 	Solace.Instance("UICorner", {
 		Parent = Main,
@@ -3040,6 +3042,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		ZIndex = 2,
 		Active = true,
 	})
+	TopBar.Name = "TopBar"
 
 	Solace.Instance("UICorner", {
 		Parent = TopBar,
@@ -3147,6 +3150,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 		Active = true,
 	})
+	TabsBar.Name = "Sidebar"
 	setupDragHandlers(TabsBar)
 
 	local ProfileFrame = Solace.Instance("Frame", {
@@ -3158,6 +3162,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Position = UDim2.new(0, 6, 1, -58),
 		ZIndex = 3,
 	})
+	ProfileFrame.Name = "Profile"
 
 	Solace.Instance("UICorner", {
 		Parent = ProfileFrame,
@@ -3242,6 +3247,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 		ScrollingEnabled = true,
 	})
+	TabHolder.Name = "Tabs"
 
 	Solace.Instance("UIListLayout", {
 		Parent = TabHolder,
@@ -3276,6 +3282,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Position = UDim2.new(0, 4, 0, 18),
 		ZIndex = 3,
 	})
+	TabSelector.Name = "Selector"
 
 	Solace.Instance("UICorner", {
 		Parent = TabSelector,
@@ -3291,6 +3298,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Position = UDim2.new(0, 8, 0, 8),
 		ZIndex = 3,
 	})
+	SearchFrame.Name = "Search"
 
 	Solace.Instance("UICorner", {
 		Parent = SearchFrame,
@@ -3480,6 +3488,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BorderSizePixel = 1,
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 	})
+	Content.Name = "Content"
 
 	trackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if gameProcessed or UserInputService:GetFocusedTextBox() then
@@ -3495,8 +3504,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			for _, elementData in ipairs(Tabs[tabIndex].Elements) do
 				if elementData.Type == "Slider" then
 					local slider = elementData.Instance
-					local fillBar = slider:FindFirstChild("Bar") and slider.Bar:FindFirstChild("Fill")
-					local knob = slider:FindFirstChild("Bar") and slider.Bar:FindFirstChild("Knob")
+					local fillBar = slider:FindFirstChild("Track") and slider.Track:FindFirstChild("Fill")
+					local knob = slider:FindFirstChild("Track") and slider.Track:FindFirstChild("Thumb")
 
 					if fillBar and knob then
 						local currentValue = slider:GetAttribute("Value")
@@ -4006,7 +4015,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 							if elementData.Type == "Dropdown" and elementData.Instance.Parent then
 								for _, sibling in ipairs(elementData.Instance.Parent:GetChildren()) do
 									if
-										sibling.Name == "DropFrame"
+										sibling.Name == "List"
 										and sibling.LayoutOrder == elementData.Instance.LayoutOrder + 1
 									then
 										table.insert(targetElements, sibling)
@@ -4126,12 +4135,12 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 				for i, element in ipairs(targetElements) do
 					if element and element.Parent then
-						local dropdownButton = element:FindFirstChild("DropdownButton")
+						local dropdownButton = element:FindFirstChild("Header")
 						if dropdownButton then
-							local arrow = dropdownButton:FindFirstChild("Arrow")
+							local arrow = dropdownButton:FindFirstChild("Chevron")
 							if arrow and arrow.Rotation > 0 then
 								local nextElement = targetElements[i + 1]
-								if nextElement and nextElement.Name == "DropFrame" and nextElement.Visible then
+								if nextElement and nextElement.Name == "List" and nextElement.Visible then
 									nextElement.Visible = false
 									nextElement.Size = UDim2.new(1, 0, 0, 0)
 									arrow.Rotation = 0
@@ -4139,7 +4148,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 							end
 						end
 
-						if element.Name == "DropFrame" then
+						if element.Name == "List" then
 							element.Visible = false
 							element.Size = UDim2.new(1, 0, 0, 0)
 						elseif IsCollapsed then
@@ -4259,7 +4268,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				TextSize = 14,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				ZIndex = 2,
-				Name = "ToggleText",
+				Name = "Title",
 			})
 
 			if hasDescription then
@@ -4287,7 +4296,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				ZIndex = 2,
 				BorderSizePixel = 0,
 				BorderColor3 = Color3.fromRGB(38, 38, 38),
-				Name = "Rail",
+				Name = "Track",
 			})
 
 			Solace.Instance("UICorner", {
@@ -4310,7 +4319,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				ZIndex = 3,
 				BorderSizePixel = 1,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
-				Name = "Knob",
+				Name = "Thumb",
 			})
 
 			Solace.Instance("UICorner", {
@@ -4434,7 +4443,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				TextSize = 14,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				ZIndex = 2,
-				Name = "CheckboxText",
+				Name = "Title",
 			})
 
 			if hasDescription then
@@ -4486,7 +4495,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				ImageColor3 = Color3.fromRGB(0, 0, 0),
 				ImageTransparency = 1,
 				ZIndex = 3,
-				Name = "CheckIcon",
+				Name = "Check",
 			})
 
 			local State = config.Default and true or false
@@ -4596,7 +4605,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 
 			local DropdownButton = Solace.Instance("TextButton", {
-				Name = "DropdownButton",
+				Name = "Header",
 				Parent = Dropdown,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 1, 0),
@@ -4690,7 +4699,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				ImageColor3 = Color3.fromRGB(180, 180, 180),
 				Rotation = 0,
 				ZIndex = 1,
-				Name = "Arrow",
+				Name = "Chevron",
 			})
 
 			local DropFrame = Solace.Instance("Frame", {
@@ -4704,7 +4713,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				LayoutOrder = nextElementOrder(),
 				ClipsDescendants = true,
 				Visible = false,
-				Name = "DropFrame",
+				Name = "List",
 			})
 
 			Solace.Instance("UIPadding", {
@@ -5109,7 +5118,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				ZIndex = 2,
 				BorderSizePixel = 0,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
-				Name = "Bar",
+				Name = "Track",
 			})
 
 			local ValueLabel = Solace.Instance("TextLabel", {
@@ -5126,7 +5135,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				TextXAlignment = Enum.TextXAlignment.Center,
 				ZIndex = 2,
 				BorderSizePixel = 0,
-				Name = "ValueLabel",
+				Name = "Value",
 			})
 
 			Solace.Instance("UICorner", {
@@ -5164,7 +5173,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				ZIndex = 4,
 				BorderSizePixel = 0,
-				Name = "Knob",
+				Name = "Thumb",
 			})
 
 			Solace.Instance("UICorner", {
@@ -5175,6 +5184,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.RegisterSliderElement(Slider)
 
 			local SliderButton = Solace.Instance("TextButton", {
+				Name = "Hitbox",
 				Parent = SliderBar,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 1, 0),
@@ -5286,8 +5296,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 					for _, sliderElement in ipairs(Solace.SliderElements) do
 						if sliderElement ~= Slider then
-							local otherSliderButton = sliderElement:FindFirstChild("Bar")
-								and sliderElement.Bar:FindFirstChild("TextButton")
+							local otherSliderButton = sliderElement:FindFirstChild("Track")
+								and sliderElement.Track:FindFirstChild("Hitbox")
 							if otherSliderButton then
 								otherSliderButton.Active = false
 							end
@@ -5347,8 +5357,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						end
 
 						for _, sliderElement in ipairs(Solace.SliderElements) do
-							local otherSliderButton = sliderElement:FindFirstChild("Bar")
-								and sliderElement.Bar:FindFirstChild("TextButton")
+							local otherSliderButton = sliderElement:FindFirstChild("Track")
+								and sliderElement.Track:FindFirstChild("Hitbox")
 							if otherSliderButton then
 								otherSliderButton.Active = true
 							end
