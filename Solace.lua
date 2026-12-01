@@ -1967,8 +1967,8 @@ local function buildProviders(keyConfig)
 	return providers
 end
 
-local SATURATION_IMAGE = "rbxassetid://4155801252"
-local CHECKER_IMAGE = "rbxassetid://14204231522"
+local saturationImage = "rbxassetid://4155801252"
+local checkerImage = "rbxassetid://14204231522"
 
 local function parseColor(value)
 	if typeof(value) == "Color3" then
@@ -6009,7 +6009,7 @@ function Solace.Create(config)
 					Parent = SwatchHolder,
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, 0, 1, 0),
-					Image = CHECKER_IMAGE,
+					Image = checkerImage,
 					ImageTransparency = 0.45,
 					ScaleType = Enum.ScaleType.Tile,
 					TileSize = UDim2.fromOffset(40, 40),
@@ -6152,7 +6152,7 @@ function Solace.Create(config)
 					Parent = Content,
 					Position = UDim2.new(0, 0, 0, top),
 					Size = UDim2.fromOffset(mapSize.X, mapSize.Y),
-					Image = SATURATION_IMAGE,
+					Image = saturationImage,
 					BorderSizePixel = 0,
 					ZIndex = 203,
 				})
@@ -6191,7 +6191,7 @@ function Solace.Create(config)
 						Parent = AlphaBar,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(1, 0, 1, 0),
-						Image = CHECKER_IMAGE,
+						Image = checkerImage,
 						ImageTransparency = 0.45,
 						ScaleType = Enum.ScaleType.Tile,
 						TileSize = UDim2.fromOffset(40, 40),
@@ -6222,7 +6222,7 @@ function Solace.Create(config)
 						BackgroundTransparency = 1,
 						Position = UDim2.new(0, x, 0, previewY),
 						Size = UDim2.fromOffset(75, 24),
-						Image = CHECKER_IMAGE,
+						Image = checkerImage,
 						ImageTransparency = 0.45,
 						ScaleType = Enum.ScaleType.Tile,
 						TileSize = UDim2.fromOffset(40, 40),
