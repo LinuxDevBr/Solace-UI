@@ -1399,7 +1399,7 @@ end
 function Solace.LoadUIScaleSettings()
 	local data = loadSettingsFile("uiscale")
 	if data then
-		Solace.UIScale = tonumber(data.Scale) or 0.85
+		Solace.UIScale = math.clamp(tonumber(data.Scale) or 0.85, 0.75, 1.25)
 	end
 end
 
@@ -1606,9 +1606,9 @@ end
 local function keySha256(value)
 	local cryptLibrary = crypt or (syn and syn.crypt)
 	if cryptLibrary and cryptLibrary.hash then
-		local ok, result = pcall(cryptLibrary.hash, tostring(value))
-		if ok and result then
-			return result
+		local ok, result = pcall(cryptLibrary.hash, tostring(value), "sha256")
+		if ok and type(result) == "string" and string.match(result, "^%x+$") and #result == 64 then
+			return string.lower(result)
 		end
 	end
 	local bit = bit32
@@ -1816,7 +1816,7 @@ local function createPlatoboostProvider(provider)
 	end
 	local function verify(key)
 		if busy then
-			return false, "Aguarde a validação anterior terminar."
+			return false, "Please wait for the previous validation to finish."
 		end
 		busy = true
 		local currentNonce = nonce()
@@ -2169,7 +2169,10 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 		if type(keyConfig.KeyValidator) == "function" then
 			local ok, valid, message = pcall(keyConfig.KeyValidator, key)
-			return ok and valid == true, ok and (message or "Invalid key.") or tostring(valid)
+			if not ok then
+				return false, tostring(valid)
+			end
+			return valid == true, message or (valid == true and "Key validated." or "Invalid key.")
 		end
 		if #candidates > 0 then
 			local lastMessage = "Invalid key."
@@ -3033,7 +3036,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				return
 			end
 			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
-			local delta = currentPos - startPos
+			local delta = (currentPos - startPos) / MainUIScale.Scale
 
 			local newWidth, newHeight =
 				Solace.ValidateResizeSize(startSize.X.Offset + delta.X, startSize.Y.Offset + delta.Y)
@@ -3201,11 +3204,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BackgroundTransparency = 0,
 		Size = UDim2.new(0, 32, 0, 32),
 		Position = UDim2.new(0, 10, 0.5, -16),
-		Image = Players:GetUserThumbnailAsync(
-			LocalPlayer.UserId,
-			Enum.ThumbnailType.HeadShot,
-			Enum.ThumbnailSize.Size48x48
-		),
+		Image = select(
+			2,
+			pcall(function()
+				return Players:GetUserThumbnailAsync(
+					LocalPlayer.UserId,
+					Enum.ThumbnailType.HeadShot,
+					Enum.ThumbnailSize.Size48x48
+				)
+			end)
+		) or "",
 		ImageColor3 = Color3.fromRGB(255, 255, 255),
 		ImageTransparency = 0,
 		ZIndex = 4,
@@ -3507,7 +3515,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 	})
 
-	addConnection(UserInputService.InputBegan:Connect(function(input)
+	addConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if gameProcessed or UserInputService:GetFocusedTextBox() then
+			return
+		end
 		if input.KeyCode == Enum.KeyCode.LeftAlt then
 			SolaceUI.Enabled = not SolaceUI.Enabled
 		end
