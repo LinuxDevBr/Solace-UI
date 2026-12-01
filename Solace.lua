@@ -2676,7 +2676,7 @@ function Solace.Notify(config)
 
 	local Notification = Solace.Instance("Frame", {
 		Parent = NotificationHolder,
-		BackgroundColor3 = Solace.MainFrameColor,
+		BackgroundColor3 = Solace.MainFrameColor:Lerp(Color3.new(1, 1, 1), 0.04),
 		BackgroundTransparency = Solace.UITransparency,
 		BorderSizePixel = 0,
 		Size = UDim2.new(0, notificationWidth, 0, notificationHeight),
