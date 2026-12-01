@@ -7,23 +7,19 @@ end
 getgenv().SolaceInstance = nil
 getgenv().IsRunning = nil
 
-local safeClone = cloneref or clonereference or function(x)
+local clone = cloneref or clonereference or function(x)
 	return x
 end
 
-local CoreGui = safeClone(game:GetService("CoreGui"))
-local HttpService = safeClone(game:GetService("HttpService"))
-local Players = safeClone(game:GetService("Players"))
-local RunService = safeClone(game:GetService("RunService"))
-local TweenService = safeClone(game:GetService("TweenService"))
-local UserInputService = safeClone(game:GetService("UserInputService"))
-local GuiService = safeClone(game:GetService("GuiService"))
+local CoreGui = clone(game:GetService("CoreGui"))
+local HttpService = clone(game:GetService("HttpService"))
+local Players = clone(game:GetService("Players"))
+local RunService = clone(game:GetService("RunService"))
+local TweenService = clone(game:GetService("TweenService"))
+local UserInputService = clone(game:GetService("UserInputService"))
+local GuiService = clone(game:GetService("GuiService"))
 
 local LocalPlayer = Players.LocalPlayer
-
-getgenv().LPH_NO_VIRTUALIZE = LPH_NO_VIRTUALIZE or function(f)
-	return f
-end
 
 local readfile = readfile or getgenv().readfile
 local writefile = writefile or getgenv().writefile
@@ -2864,7 +2860,7 @@ function Solace.Destroy()
 	Solace.Gui = nil
 end
 
-Solace.Create = LPH_NO_VIRTUALIZE(function(config)
+function Solace.Create(config)
 	config = applyConfigAliases(config)
 	isDestroyed = false
 
@@ -7135,7 +7131,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	end
 
 	return Window
-end)
+end
 
 Solace.CreateWindow = Solace.Create
 
