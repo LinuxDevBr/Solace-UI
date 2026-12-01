@@ -78,14 +78,14 @@ end
 local trackedConnections = {}
 local trackedTweens = setmetatable({}, { __mode = "k" })
 local isDestroyed = false
-local connectionsSincePrune = 0
+local connectionCount = 0
 
 local function trackConnection(c)
 	if c then
 		table.insert(trackedConnections, c)
-		connectionsSincePrune = connectionsSincePrune + 1
-		if connectionsSincePrune >= 200 then
-			connectionsSincePrune = 0
+		connectionCount = connectionCount + 1
+		if connectionCount >= 200 then
+			connectionCount = 0
 			local alive = {}
 			for _, connection in ipairs(trackedConnections) do
 				if connection.Connected then
@@ -126,7 +126,7 @@ local ConfigAliases = {
 	Providers = { "API" },
 }
 
-local function applyConfigAliases(config)
+local function applyAliases(config)
 	local result = {}
 	if type(config) == "table" then
 		for key, value in pairs(config) do
@@ -190,10 +190,10 @@ local function createElement(instance, elementType, config, methods)
 		if customDestroy then
 			customDestroy()
 		end
-		for index = #Solace.ConfigElements, 1, -1 do
-			local saved = Solace.ConfigElements[index]
+		for index = #Solace.SavedElements, 1, -1 do
+			local saved = Solace.SavedElements[index]
 			if saved.Element and saved.Element.Instance == instance then
-				table.remove(Solace.ConfigElements, index)
+				table.remove(Solace.SavedElements, index)
 			end
 		end
 		instance:Destroy()
@@ -256,7 +256,7 @@ local function onTap(objects, onPress)
 	end
 end
 
-local LucideIcons = {
+local Icons = {
 	["accessibility"] = "rbxassetid://10709751939",
 	["activity"] = "rbxassetid://10709752035",
 	["air-vent"] = "rbxassetid://10709752131",
@@ -1079,7 +1079,7 @@ local LucideIcons = {
 
 local downloadedIcons = {}
 
-local function looksLikeImage(data)
+local function isImage(data)
 	return type(data) == "string"
 		and (string.sub(data, 1, 8) == "\137PNG\r\n\26\n" or string.sub(data, 1, 3) == "\255\216\255")
 end
@@ -1097,11 +1097,11 @@ local function downloadIcon(url)
 	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
 	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
 	local path = folder .. "/" .. fileName .. extension
-	if not looksLikeImage(readFile(path)) then
+	if not isImage(readFile(path)) then
 		local ok, data = pcall(function()
 			return game:HttpGet(url)
 		end)
-		if not ok or not looksLikeImage(data) or not writeFile(path, data) then
+		if not ok or not isImage(data) or not writeFile(path, data) then
 			return nil
 		end
 	end
@@ -1123,7 +1123,7 @@ local function getIcon(iconInput)
 	if string.find(iconInput, "rbxassetid://", 1, true) then
 		return iconInput
 	end
-	local resolvedIcon = LucideIcons[iconInput]
+	local resolvedIcon = Icons[iconInput]
 	if resolvedIcon then
 		return resolvedIcon
 	end
@@ -1163,7 +1163,7 @@ Solace.StartupEnabled = false
 Solace.StartupConfig = ""
 Solace.HideIdentity = false
 
-Solace.ConfigElements = {}
+Solace.SavedElements = {}
 Solace.Options = {}
 Solace.Gui = nil
 
@@ -1194,7 +1194,7 @@ Solace.DefaultSize = {
 	Height = 395,
 }
 
-function Solace.SetSaveExclusions(names)
+function Solace.Ignore(names)
 	for _, name in ipairs(names) do
 		Solace.IgnoreList[name] = true
 	end
@@ -1284,11 +1284,11 @@ function Solace.Instance(class, props)
 	return inst
 end
 
-function Solace.RegisterSliderElement(element)
+function Solace.TrackSlider(element)
 	table.insert(Solace.Sliders, element)
 end
 
-function Solace.ValidateResizeSize(width, height)
+function Solace.ClampSize(width, height)
 	local minWidth = 400
 	local minHeight = 300
 	local maxWidth = 800
@@ -1298,12 +1298,12 @@ function Solace.ValidateResizeSize(width, height)
 	return width, height
 end
 
-local function writeJsonFile(fileName, data)
+local function writeJson(fileName, data)
 	ensureFolder(Solace.Folder)
 	return writeFile(Solace.Folder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
 end
 
-local function readJsonFile(fileName)
+local function readJson(fileName)
 	local json = readFile(Solace.Folder .. "/" .. fileName .. ".json")
 	if not json then
 		return nil
@@ -1315,32 +1315,32 @@ local function readJsonFile(fileName)
 	return nil
 end
 
-function Solace.SaveResizeSettings()
-	return writeJsonFile("resize", {
+function Solace.SaveSize()
+	return writeJson("resize", {
 		Width = Solace.SavedSize.Width,
 		Height = Solace.SavedSize.Height,
 	})
 end
 
-function Solace.LoadResizeSettings()
-	local data = readJsonFile("resize")
+function Solace.LoadSize()
+	local data = readJson("resize")
 	if data then
-		Solace.SavedSize.Width, Solace.SavedSize.Height = Solace.ValidateResizeSize(
+		Solace.SavedSize.Width, Solace.SavedSize.Height = Solace.ClampSize(
 			tonumber(data.Width) or Solace.DefaultSize.Width,
 			tonumber(data.Height) or Solace.DefaultSize.Height
 		)
 	end
 end
 
-function Solace.SaveAutoLoadSettings()
-	return writeJsonFile("autoload", {
+function Solace.SaveStartup()
+	return writeJson("autoload", {
 		Enabled = Solace.StartupEnabled,
 		ConfigName = Solace.StartupConfig,
 	})
 end
 
-function Solace.LoadAutoLoadSettings()
-	local data = readJsonFile("autoload")
+function Solace.LoadStartup()
+	local data = readJson("autoload")
 	if not data then
 		return
 	end
@@ -1353,27 +1353,27 @@ function Solace.LoadAutoLoadSettings()
 	then
 		Solace.StartupConfig = ""
 		Solace.StartupEnabled = false
-		Solace.SaveAutoLoadSettings()
+		Solace.SaveStartup()
 	end
 end
 
-function Solace.SavePrivacySettings()
-	return writeJsonFile("privacy", { Enabled = Solace.HideIdentity })
+function Solace.SavePrivacy()
+	return writeJson("privacy", { Enabled = Solace.HideIdentity })
 end
 
-function Solace.LoadPrivacySettings()
-	local data = readJsonFile("privacy")
+function Solace.LoadPrivacy()
+	local data = readJson("privacy")
 	if data then
 		Solace.HideIdentity = data.Enabled == true
 	end
 end
 
-function Solace.SaveUIScaleSettings()
-	return writeJsonFile("uiscale", { Scale = Solace.Scale })
+function Solace.SaveScale()
+	return writeJson("uiscale", { Scale = Solace.Scale })
 end
 
-function Solace.LoadUIScaleSettings()
-	local data = readJsonFile("uiscale")
+function Solace.LoadScale()
+	local data = readJson("uiscale")
 	if data then
 		Solace.Scale = math.clamp(tonumber(data.Scale) or 0.85, 0.75, 1.25)
 	end
@@ -1406,7 +1406,7 @@ function Solace.SaveConfig(name)
 		SaveTime = os.time(),
 	}
 
-	for _, elementData in ipairs(Solace.ConfigElements) do
+	for _, elementData in ipairs(Solace.SavedElements) do
 		local element = elementData.Element
 		local value = elementData.GetValue()
 		if value ~= nil and not Solace.IgnoreList[element.Name] then
@@ -1420,10 +1420,10 @@ function Solace.SaveConfig(name)
 		end
 	end
 
-	if not writeJsonFile(name, configData) then
+	if not writeJson(name, configData) then
 		return false, "Error saving configuration"
 	end
-	Solace.RefreshConfigList()
+	Solace.RefreshConfigs()
 	return true
 end
 
@@ -1432,7 +1432,7 @@ function Solace.LoadConfig(name)
 		return false, "Config name cannot be empty"
 	end
 
-	local configData = readJsonFile(name)
+	local configData = readJson(name)
 	if not configData or type(configData.Elements) ~= "table" then
 		return false, "Configuration file not found or invalid"
 	end
@@ -1441,7 +1441,7 @@ function Solace.LoadConfig(name)
 	end
 
 	for _, elementInfo in ipairs(configData.Elements) do
-		for _, elementData in ipairs(Solace.ConfigElements) do
+		for _, elementData in ipairs(Solace.SavedElements) do
 			local element = elementData.Element
 			local matchesElement
 			if elementInfo.ElementId ~= nil and elementInfo.ElementId ~= "" and element.Id ~= nil then
@@ -1468,11 +1468,11 @@ function Solace.DeleteConfig(name)
 	if not deleteFile(Solace.Folder .. "/" .. name .. ".json") then
 		return false, "Error deleting configuration"
 	end
-	Solace.RefreshConfigList()
+	Solace.RefreshConfigs()
 	return true
 end
 
-function Solace.RefreshConfigList()
+function Solace.RefreshConfigs()
 	Solace.Configs = {}
 	for _, file in ipairs(listFiles(Solace.Folder)) do
 		local configName = string.match(file, "([^/\\]+)%.json$")
@@ -1518,7 +1518,7 @@ function Solace.Callback(Function, ...)
 	end
 end
 
-function Solace.RepositionNotifications()
+function Solace.LayoutNotifications()
 	local spacing = 10
 	local startOffset = 10
 
@@ -1561,7 +1561,7 @@ function Solace.RemoveNotification(notificationId)
 			break
 		end
 	end
-	Solace.RepositionNotifications()
+	Solace.LayoutNotifications()
 end
 
 local function getInterfaceParent()
@@ -1742,7 +1742,7 @@ local function getDeviceId()
 	return tostring(LocalPlayer.UserId)
 end
 
-local function copyToClipboard(link)
+local function copyText(link)
 	if not setclipboard then
 		return false, link
 	end
@@ -1750,7 +1750,7 @@ local function copyToClipboard(link)
 end
 
 local function createPlatoboostProvider(provider)
-	local serviceId = tostring(applyConfigAliases(provider).ServiceId or "")
+	local serviceId = tostring(applyAliases(provider).ServiceId or "")
 	local secret = tostring(provider.Secret or "")
 	local identifier = sha256(tostring(provider.Identifier or LocalPlayer.UserId))
 	local host = provider.Host or "https://api.platoboost.app"
@@ -1850,13 +1850,13 @@ local function createPlatoboostProvider(provider)
 			if not success then
 				return false
 			end
-			return copyToClipboard(link)
+			return copyText(link)
 		end,
 	}
 end
 
 local function createPandaProvider(provider)
-	local serviceId = HttpService:UrlEncode(tostring(applyConfigAliases(provider).ServiceId or ""))
+	local serviceId = HttpService:UrlEncode(tostring(applyAliases(provider).ServiceId or ""))
 	local hwid = HttpService:UrlEncode(tostring(provider.Identifier or getDeviceId()))
 	local host = provider.Host or "https://pandadevelopment.net"
 	return {
@@ -1892,7 +1892,7 @@ local function createPandaProvider(provider)
 			if not link then
 				return false
 			end
-			return copyToClipboard(link)
+			return copyText(link)
 		end,
 	}
 end
@@ -1926,15 +1926,15 @@ local function createLuarmorProvider(provider)
 	}
 end
 
-local KeyProviderBuilders = {
+local ProviderBuilders = {
 	platoboost = createPlatoboostProvider,
 	panda = createPandaProvider,
 	pandadevelopment = createPandaProvider,
 	luarmor = createLuarmorProvider,
 }
 
-local function buildKeyProviders(keyConfig)
-	keyConfig = applyConfigAliases(keyConfig)
+local function buildProviders(keyConfig)
+	keyConfig = applyAliases(keyConfig)
 	local entries = keyConfig.Providers or {}
 	if keyConfig.Provider then
 		entries = { keyConfig.Provider }
@@ -1947,8 +1947,8 @@ local function buildKeyProviders(keyConfig)
 		if type(provider) == "table" then
 			local providerType = string.lower(tostring(provider.Type or ""))
 			local resolved = nil
-			if KeyProviderBuilders[providerType] then
-				resolved = KeyProviderBuilders[providerType](provider)
+			if ProviderBuilders[providerType] then
+				resolved = ProviderBuilders[providerType](provider)
 				resolved.Name = provider.Name or tostring(provider.Type)
 			elseif type(provider.Verify) == "function" then
 				resolved = {
@@ -1967,7 +1967,7 @@ local function buildKeyProviders(keyConfig)
 	return providers
 end
 
-local SATURATION_MAP_IMAGE = "rbxassetid://4155801252"
+local SATURATION_IMAGE = "rbxassetid://4155801252"
 local CHECKER_IMAGE = "rbxassetid://14204231522"
 
 local function parseColor(value)
@@ -2067,7 +2067,7 @@ local function createSpring(initialValue, onStep)
 	return motor
 end
 
-local function createSelectionBar(parent, x, selected, zIndex)
+local function createSelector(parent, x, selected, zIndex)
 	local bar = Solace.Instance("Frame", {
 		Parent = parent,
 		BackgroundColor3 = Solace.Accent,
@@ -2120,12 +2120,12 @@ local function animateOpen(frame)
 	end)
 end
 
-function Solace.ValidateKeySystem(keyConfig)
+function Solace.RunKeySystem(keyConfig)
 	if type(keyConfig) ~= "table" or keyConfig.Enabled == false then
 		return true
 	end
-	keyConfig = applyConfigAliases(keyConfig)
-	local providers = buildKeyProviders(keyConfig)
+	keyConfig = applyAliases(keyConfig)
+	local providers = buildProviders(keyConfig)
 	local savedFolder = keyConfig.Folder or Solace.Folder .. "/Keys"
 	ensureFolder(Solace.Folder)
 	ensureFolder(savedFolder)
@@ -2280,7 +2280,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(0, 20, 0, 20),
 		Position = UDim2.new(0, 8, 0.5, -10),
-		Image = LucideIcons["key"],
+		Image = Icons["key"],
 		ImageColor3 = Color3.fromRGB(255, 255, 255),
 		ZIndex = 5,
 	})
@@ -2495,8 +2495,7 @@ function Solace.ValidateKeySystem(keyConfig)
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 5,
 			})
-			rows[index] =
-				{ Button = row, Label = label, Bar = createSelectionBar(row, 0, index == selectedProvider, 5) }
+			rows[index] = { Button = row, Label = label, Bar = createSelector(row, 0, index == selectedProvider, 5) }
 			trackConnection(row.MouseButton1Click:Connect(function()
 				if validating then
 					return
@@ -2577,14 +2576,14 @@ function Solace.ValidateKeySystem(keyConfig)
 				copied = ok and result == true
 			end
 			if not copied and provider.URL then
-				copied = copyToClipboard(provider.URL)
+				copied = copyText(provider.URL)
 			end
 			if copied then
 				break
 			end
 		end
 		if not copied and keyConfig.URL then
-			copied = copyToClipboard(keyConfig.URL)
+			copied = copyText(keyConfig.URL)
 		end
 		if copied then
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
@@ -2740,7 +2739,7 @@ function Solace.Notify(config)
 		Holder = NotificationHolder,
 	})
 
-	Solace.RepositionNotifications()
+	Solace.LayoutNotifications()
 
 	local function closeNotification()
 		if not isDestroyed then
@@ -2788,8 +2787,8 @@ function Solace.Destroy()
 		getgenv().Solace = nil
 	end
 
-	Solace.SaveResizeSettings()
-	Solace.SaveUIScaleSettings()
+	Solace.SaveSize()
+	Solace.SaveScale()
 	for _, c in ipairs(trackedConnections) do
 		if c and c.Connected then
 			c:Disconnect()
@@ -2809,7 +2808,7 @@ function Solace.Destroy()
 
 	Solace.Notifications = {}
 	Solace.Sliders = {}
-	Solace.ConfigElements = {}
+	Solace.SavedElements = {}
 	Solace.Options = {}
 	if Solace.Gui and Solace.Gui.Parent then
 		Solace.Gui:Destroy()
@@ -2818,7 +2817,7 @@ function Solace.Destroy()
 end
 
 function Solace.Create(config)
-	config = applyConfigAliases(config)
+	config = applyAliases(config)
 	isDestroyed = false
 
 	if config.ConfigFolder then
@@ -2845,12 +2844,12 @@ function Solace.Create(config)
 		end
 	end
 
-	Solace.LoadAutoLoadSettings()
-	Solace.LoadPrivacySettings()
-	Solace.LoadResizeSettings()
-	Solace.LoadUIScaleSettings()
+	Solace.LoadStartup()
+	Solace.LoadPrivacy()
+	Solace.LoadSize()
+	Solace.LoadScale()
 
-	local keyAuthorized = Solace.ValidateKeySystem(config.KeySystem)
+	local keyAuthorized = Solace.RunKeySystem(config.KeySystem)
 	if not keyAuthorized then
 		Solace.Destroy()
 		return nil
@@ -2979,7 +2978,7 @@ function Solace.Create(config)
 			inputEndConnection = trackConnection(input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
 					isResizing = false
-					Solace.SaveResizeSettings()
+					Solace.SaveSize()
 					if inputEndConnection and inputEndConnection.Connected then
 						inputEndConnection:Disconnect()
 					end
@@ -3002,8 +3001,7 @@ function Solace.Create(config)
 			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
 			local delta = (currentPos - startPos) / MainUIScale.Scale
 
-			local newWidth, newHeight =
-				Solace.ValidateResizeSize(startSize.X.Offset + delta.X, startSize.Y.Offset + delta.Y)
+			local newWidth, newHeight = Solace.ClampSize(startSize.X.Offset + delta.X, startSize.Y.Offset + delta.Y)
 
 			Main.Size = UDim2.new(0, newWidth, 0, newHeight)
 
@@ -3325,7 +3323,7 @@ function Solace.Create(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(0, 14, 0, 14),
 		Position = UDim2.new(0, 6, 0.5, -7),
-		Image = LucideIcons["search"],
+		Image = Icons["search"],
 		ImageColor3 = Color3.fromRGB(160, 160, 160),
 		ZIndex = 5,
 	})
@@ -3516,7 +3514,7 @@ function Solace.Create(config)
 	end
 
 	function Window.Tab(config)
-		config = applyConfigAliases(config)
+		config = applyAliases(config)
 		tabOrder = tabOrder + 1
 		local tabIndex = tabOrder
 
@@ -3826,7 +3824,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Button(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -4181,7 +4179,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Toggle(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -4327,7 +4325,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -4341,7 +4339,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Checkbox(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -4415,7 +4413,7 @@ function Solace.Create(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0, 16, 0, 16),
 				Position = UDim2.new(0.5, -8, 0.5, -8),
-				Image = LucideIcons["check"],
+				Image = Icons["check"],
 				ImageColor3 = Color3.fromRGB(0, 0, 0),
 				ImageTransparency = 1,
 				ZIndex = 3,
@@ -4484,7 +4482,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -4498,7 +4496,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Dropdown(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -4846,7 +4844,7 @@ function Solace.Create(config)
 							CornerRadius = UDim.new(0, 8),
 						})
 
-						local optionBar = createSelectionBar(OptBtn, 0, isSelected, 4)
+						local optionBar = createSelector(OptBtn, 0, isSelected, 4)
 						optionItems[opt] = { Button = OptBtn, Bar = optionBar }
 
 						local textAnimTween = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -4951,7 +4949,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -4974,7 +4972,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Slider(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -5090,7 +5088,7 @@ function Solace.Create(config)
 				CornerRadius = UDim.new(0, 3),
 			})
 
-			Solace.RegisterSliderElement(Slider)
+			Solace.TrackSlider(Slider)
 
 			local SliderButton = Solace.Instance("TextButton", {
 				Name = "Hitbox",
@@ -5298,7 +5296,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -5329,7 +5327,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Input(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -5568,7 +5566,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetInputValue,
@@ -5583,7 +5581,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Keybind(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -5927,7 +5925,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -5943,7 +5941,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.ColorPicker(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
@@ -6154,7 +6152,7 @@ function Solace.Create(config)
 					Parent = Content,
 					Position = UDim2.new(0, 0, 0, top),
 					Size = UDim2.fromOffset(mapSize.X, mapSize.Y),
-					Image = SATURATION_MAP_IMAGE,
+					Image = SATURATION_IMAGE,
 					BorderSizePixel = 0,
 					ZIndex = 203,
 				})
@@ -6521,7 +6519,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.ConfigElements, {
+			table.insert(Solace.SavedElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = function()
@@ -6539,7 +6537,7 @@ function Solace.Create(config)
 		tabMethods.Colorpicker = tabMethods.ColorPicker
 
 		function tabMethods.Label(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 
@@ -6617,7 +6615,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Section(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 
@@ -6696,7 +6694,7 @@ function Solace.Create(config)
 		end
 
 		function tabMethods.Paragraph(config)
-			config = applyConfigAliases(config)
+			config = applyAliases(config)
 			local targetContainer = getContainer()
 			local layoutOrder = nextOrder()
 			local formatText = config.FormatText or false
@@ -6812,7 +6810,7 @@ function Solace.Create(config)
 				end,
 			})
 
-			Solace.RefreshConfigList()
+			Solace.RefreshConfigs()
 
 			local autoLoadButton
 			local configListDropdown = tabMethods.Dropdown({
@@ -6885,7 +6883,7 @@ function Solace.Create(config)
 					if Solace.StartupConfig == deletedConfigName then
 						Solace.StartupConfig = ""
 						Solace.StartupEnabled = false
-						Solace.SaveAutoLoadSettings()
+						Solace.SaveStartup()
 						autoLoadButton.SetName("Startup Config: None")
 					end
 
@@ -6899,7 +6897,7 @@ function Solace.Create(config)
 			if Solace.StartupConfig ~= "" and not hasConfig(Solace.StartupConfig) then
 				Solace.StartupConfig = ""
 				Solace.StartupEnabled = false
-				Solace.SaveAutoLoadSettings()
+				Solace.SaveStartup()
 			end
 
 			autoLoadButton = tabMethods.Button({
@@ -6911,7 +6909,7 @@ function Solace.Create(config)
 					end
 					Solace.StartupConfig = Solace.ActiveConfig
 					Solace.StartupEnabled = true
-					Solace.SaveAutoLoadSettings()
+					Solace.SaveStartup()
 					autoLoadButton.SetName("Startup Config: " .. Solace.ActiveConfig)
 				end,
 			})
@@ -6921,7 +6919,7 @@ function Solace.Create(config)
 				Default = Solace.HideIdentity,
 				Callback = function(state)
 					Solace.HideIdentity = state
-					Solace.SavePrivacySettings()
+					Solace.SavePrivacy()
 					UpdatePrivacyDisplay()
 				end,
 			})
@@ -6945,7 +6943,7 @@ function Solace.Create(config)
 					})
 					trackTween(scaleTween)
 					scaleTween:Play()
-					Solace.SaveUIScaleSettings()
+					Solace.SaveScale()
 				end,
 			})
 
@@ -6956,7 +6954,7 @@ function Solace.Create(config)
 				end,
 			})
 
-			Solace.SetSaveExclusions({
+			Solace.Ignore({
 				"Config Name",
 				"Saved Configs",
 				"Hide Identity",
@@ -7061,8 +7059,8 @@ function Solace.Create(config)
 			repeat
 				task.wait(0.1)
 				elapsed = elapsed + 0.1
-			until #Solace.ConfigElements > 0 or elapsed >= 10
-			if #Solace.ConfigElements > 0 then
+			until #Solace.SavedElements > 0 or elapsed >= 10
+			if #Solace.SavedElements > 0 then
 				task.wait(0.2)
 				Solace.LoadConfig(Solace.StartupConfig)
 			end
