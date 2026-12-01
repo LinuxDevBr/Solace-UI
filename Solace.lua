@@ -5230,6 +5230,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Slider:SetAttribute("Value", Value)
 
 			local isDraggingSlider = false
+			local activeSliderInput = nil
 
 			local scrollContainer = Slider.Parent
 			if scrollContainer and not scrollContainer:IsA("ScrollingFrame") then
@@ -5305,11 +5306,12 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
 				then
-					if Solace.CurrentActiveSlider and Solace.CurrentActiveSlider ~= Slider then
+					if isDraggingSlider or (Solace.CurrentActiveSlider and Solace.CurrentActiveSlider ~= Slider) then
 						return
 					end
 
 					isDraggingSlider = true
+					activeSliderInput = input
 					Solace.CurrentActiveSlider = Slider
 
 					if scrollContainer and scrollContainer:IsA("ScrollingFrame") then
@@ -5345,12 +5347,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end))
 
 			addConnection(UserInputService.InputChanged:Connect(function(input)
+				if not isDraggingSlider or not activeSliderInput then
+					return
+				end
+				local usingTouch = activeSliderInput.UserInputType == Enum.UserInputType.Touch
 				if
-					isDraggingSlider
-					and (
-						input.UserInputType == Enum.UserInputType.MouseMovement
-						or input.UserInputType == Enum.UserInputType.Touch
-					)
+					(usingTouch and input == activeSliderInput)
+					or (not usingTouch and input.UserInputType == Enum.UserInputType.MouseMovement)
 				then
 					UpdateSlider(input.Position.X)
 				end
@@ -5361,8 +5364,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
 				then
-					if isDraggingSlider then
+					if
+						isDraggingSlider
+						and (input == activeSliderInput or input.UserInputType == Enum.UserInputType.MouseButton1)
+						and (
+							input.UserInputType ~= Enum.UserInputType.MouseButton1
+							or activeSliderInput.UserInputType == Enum.UserInputType.MouseButton1
+						)
+					then
 						isDraggingSlider = false
+						activeSliderInput = nil
 						Solace.CurrentActiveSlider = nil
 
 						if scrollContainer and scrollContainer:IsA("ScrollingFrame") then
