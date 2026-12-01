@@ -119,6 +119,49 @@ end
 
 local Solace = {}
 
+local LegacyFieldNames = {
+	CustomFontBold = "BoldFont",
+	CustomFont = "Font",
+	AccentColor = "Accent",
+	FrameTransparency = "ElementTransparency",
+	FrameColor = "ElementColor",
+	MainFrameColor = "BackgroundColor",
+	TabSelectedTransparency = "TabTransparency",
+	TabSelectedColor = "TabColor",
+	UITransparency = "Transparency",
+	UIScale = "Scale",
+	SaveableElements = "ConfigElements",
+	CurrentConfig = "ActiveConfig",
+	AutoLoadConfig = "StartupConfig",
+	AutoLoadEnabled = "StartupEnabled",
+	ConfigFolder = "Folder",
+	ActiveNotifications = "Notifications",
+	SavedConfigs = "Configs",
+	SavedResize = "SavedSize",
+	DefaultResize = "DefaultSize",
+	PrivacyEnabled = "HideIdentity",
+	CurrentActiveSlider = "DraggingSlider",
+	BackgroundSettings = "Background",
+	UI = "Gui",
+	SliderElements = "Sliders",
+	NotificationCounter = "NotificationCount",
+	SaveExclusions = "IgnoreList",
+	ConfigSchemaVersion = "ConfigVersion",
+}
+
+setmetatable(Solace, {
+	__index = function(_, key)
+		local newKey = LegacyFieldNames[key]
+		if newKey then
+			return rawget(Solace, newKey)
+		end
+		return nil
+	end,
+	__newindex = function(_, key, value)
+		rawset(Solace, LegacyFieldNames[key] or key, value)
+	end,
+})
+
 local ConfigAliases = {
 	Id = { "Flag" },
 	Default = { "CurrentKeybind" },
@@ -193,10 +236,10 @@ local function createElementObject(instance, elementType, config, methods)
 		if customDestroy then
 			customDestroy()
 		end
-		for index = #Solace.SaveableElements, 1, -1 do
-			local saved = Solace.SaveableElements[index]
+		for index = #Solace.ConfigElements, 1, -1 do
+			local saved = Solace.ConfigElements[index]
 			if saved.Element and saved.Element.Instance == instance then
-				table.remove(Solace.SaveableElements, index)
+				table.remove(Solace.ConfigElements, index)
 			end
 		end
 		instance:Destroy()
@@ -1094,8 +1137,8 @@ local function downloadIconImage(url)
 	if not getcustomasset or not writefile then
 		return nil
 	end
-	local folder = Solace.ConfigFolder .. "/Icons"
-	ensureFolder(Solace.ConfigFolder)
+	local folder = Solace.Folder .. "/Icons"
+	ensureFolder(Solace.Folder)
 	ensureFolder(folder)
 	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
 	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
@@ -1133,42 +1176,42 @@ local function getIconImage(iconInput)
 	return iconInput
 end
 
-Solace.CustomFont = Font.fromName("BuilderSans", Enum.FontWeight.Medium)
-Solace.CustomFontBold = Font.fromName("BuilderSans", Enum.FontWeight.Bold)
+Solace.Font = Font.fromName("BuilderSans", Enum.FontWeight.Medium)
+Solace.BoldFont = Font.fromName("BuilderSans", Enum.FontWeight.Bold)
 
-Solace.SliderElements = {}
-Solace.CurrentActiveSlider = nil
+Solace.Sliders = {}
+Solace.DraggingSlider = nil
 
-Solace.ActiveNotifications = {}
-Solace.NotificationCounter = 0
+Solace.Notifications = {}
+Solace.NotificationCount = 0
 
-Solace.FrameTransparency = 0.58
-Solace.FrameColor = Color3.fromRGB(48, 48, 48)
-Solace.TabSelectedColor = Color3.fromRGB(48, 48, 48)
-Solace.TabSelectedTransparency = 0.58
-Solace.MainFrameColor = Color3.fromRGB(24, 24, 24)
-Solace.AccentColor = Color3.fromRGB(0, 120, 212)
-Solace.UITransparency = 0.1
-Solace.UIScale = 0.85
+Solace.ElementTransparency = 0.58
+Solace.ElementColor = Color3.fromRGB(48, 48, 48)
+Solace.TabColor = Color3.fromRGB(48, 48, 48)
+Solace.TabTransparency = 0.58
+Solace.BackgroundColor = Color3.fromRGB(24, 24, 24)
+Solace.Accent = Color3.fromRGB(0, 120, 212)
+Solace.Transparency = 0.1
+Solace.Scale = 0.85
 
 local function darkenColor(color)
 	local h, s, v = color:ToHSV()
 	return Color3.fromHSV(h, s, v * 0.4)
 end
 
-Solace.SaveExclusions = {}
+Solace.IgnoreList = {}
 
-Solace.SavedConfigs = {}
-Solace.CurrentConfig = ""
-Solace.ConfigFolder = "Solace"
-Solace.ConfigSchemaVersion = 2
-Solace.AutoLoadEnabled = false
-Solace.AutoLoadConfig = ""
-Solace.PrivacyEnabled = false
+Solace.Configs = {}
+Solace.ActiveConfig = ""
+Solace.Folder = "Solace"
+Solace.ConfigVersion = 2
+Solace.StartupEnabled = false
+Solace.StartupConfig = ""
+Solace.HideIdentity = false
 
-Solace.SaveableElements = {}
+Solace.ConfigElements = {}
 Solace.Options = {}
-Solace.UI = nil
+Solace.Gui = nil
 
 local function getElementId(config)
 	if not config then
@@ -1182,24 +1225,24 @@ local function getElementId(config)
 end
 
 Solace.BackgroundImage = nil
-Solace.BackgroundSettings = {
+Solace.Background = {
 	Image = "",
 	Transparency = 0,
 }
 
-Solace.SavedResize = {
+Solace.SavedSize = {
 	Width = nil,
 	Height = nil,
 }
 
-Solace.DefaultResize = {
+Solace.DefaultSize = {
 	Width = 620,
 	Height = 395,
 }
 
 function Solace.SetSaveExclusions(names)
 	for _, name in ipairs(names) do
-		Solace.SaveExclusions[name] = true
+		Solace.IgnoreList[name] = true
 	end
 end
 
@@ -1245,23 +1288,23 @@ function Solace.SetFont(fontConfig)
 		if fontConfig.Regular then
 			local resolved = resolveFont(fontConfig.Regular, Enum.FontWeight.Medium)
 			if resolved then
-				Solace.CustomFont = resolved
+				Solace.Font = resolved
 			end
 		end
 		if fontConfig.Bold then
 			local resolved = resolveFont(fontConfig.Bold, Enum.FontWeight.Bold)
 			if resolved then
-				Solace.CustomFontBold = resolved
+				Solace.BoldFont = resolved
 			end
 		end
 	elseif type(fontConfig) == "string" or typeof(fontConfig) == "Font" then
 		local resolvedRegular = resolveFont(fontConfig, Enum.FontWeight.Medium)
 		local resolvedBold = resolveFont(fontConfig, Enum.FontWeight.Bold)
 		if resolvedRegular then
-			Solace.CustomFont = resolvedRegular
+			Solace.Font = resolvedRegular
 		end
 		if resolvedBold then
-			Solace.CustomFontBold = resolvedBold
+			Solace.BoldFont = resolvedBold
 		end
 	else
 		print("SetFont: Invalid font configuration. Use a string, a Font datatype, or a table with Regular/Bold keys")
@@ -1288,7 +1331,7 @@ function Solace.Instance(class, props)
 end
 
 function Solace.RegisterSliderElement(element)
-	table.insert(Solace.SliderElements, element)
+	table.insert(Solace.Sliders, element)
 end
 
 function Solace.ValidateResizeSize(width, height)
@@ -1302,12 +1345,12 @@ function Solace.ValidateResizeSize(width, height)
 end
 
 local function writeJsonFile(fileName, data)
-	ensureFolder(Solace.ConfigFolder)
-	return tryWriteFile(Solace.ConfigFolder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
+	ensureFolder(Solace.Folder)
+	return tryWriteFile(Solace.Folder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
 end
 
 local function readJsonFile(fileName)
-	local json = tryReadFile(Solace.ConfigFolder .. "/" .. fileName .. ".json")
+	local json = tryReadFile(Solace.Folder .. "/" .. fileName .. ".json")
 	if not json then
 		return nil
 	end
@@ -1320,25 +1363,25 @@ end
 
 function Solace.SaveResizeSettings()
 	return writeJsonFile("resize", {
-		Width = Solace.SavedResize.Width,
-		Height = Solace.SavedResize.Height,
+		Width = Solace.SavedSize.Width,
+		Height = Solace.SavedSize.Height,
 	})
 end
 
 function Solace.LoadResizeSettings()
 	local data = readJsonFile("resize")
 	if data then
-		Solace.SavedResize.Width, Solace.SavedResize.Height = Solace.ValidateResizeSize(
-			tonumber(data.Width) or Solace.DefaultResize.Width,
-			tonumber(data.Height) or Solace.DefaultResize.Height
+		Solace.SavedSize.Width, Solace.SavedSize.Height = Solace.ValidateResizeSize(
+			tonumber(data.Width) or Solace.DefaultSize.Width,
+			tonumber(data.Height) or Solace.DefaultSize.Height
 		)
 	end
 end
 
 function Solace.SaveAutoLoadSettings()
 	return writeJsonFile("autoload", {
-		Enabled = Solace.AutoLoadEnabled,
-		ConfigName = Solace.AutoLoadConfig,
+		Enabled = Solace.StartupEnabled,
+		ConfigName = Solace.StartupConfig,
 	})
 end
 
@@ -1347,38 +1390,38 @@ function Solace.LoadAutoLoadSettings()
 	if not data then
 		return
 	end
-	Solace.AutoLoadEnabled = data.Enabled == true
-	Solace.AutoLoadConfig = data.ConfigName or ""
+	Solace.StartupEnabled = data.Enabled == true
+	Solace.StartupConfig = data.ConfigName or ""
 	if
-		Solace.AutoLoadEnabled
-		and Solace.AutoLoadConfig ~= ""
-		and not tryReadFile(Solace.ConfigFolder .. "/" .. Solace.AutoLoadConfig .. ".json")
+		Solace.StartupEnabled
+		and Solace.StartupConfig ~= ""
+		and not tryReadFile(Solace.Folder .. "/" .. Solace.StartupConfig .. ".json")
 	then
-		Solace.AutoLoadConfig = ""
-		Solace.AutoLoadEnabled = false
+		Solace.StartupConfig = ""
+		Solace.StartupEnabled = false
 		Solace.SaveAutoLoadSettings()
 	end
 end
 
 function Solace.SavePrivacySettings()
-	return writeJsonFile("privacy", { Enabled = Solace.PrivacyEnabled })
+	return writeJsonFile("privacy", { Enabled = Solace.HideIdentity })
 end
 
 function Solace.LoadPrivacySettings()
 	local data = readJsonFile("privacy")
 	if data then
-		Solace.PrivacyEnabled = data.Enabled == true
+		Solace.HideIdentity = data.Enabled == true
 	end
 end
 
 function Solace.SaveUIScaleSettings()
-	return writeJsonFile("uiscale", { Scale = Solace.UIScale })
+	return writeJsonFile("uiscale", { Scale = Solace.Scale })
 end
 
 function Solace.LoadUIScaleSettings()
 	local data = readJsonFile("uiscale")
 	if data then
-		Solace.UIScale = math.clamp(tonumber(data.Scale) or 0.85, 0.75, 1.25)
+		Solace.Scale = math.clamp(tonumber(data.Scale) or 0.85, 0.75, 1.25)
 	end
 end
 
@@ -1405,14 +1448,14 @@ function Solace.SaveConfig(name)
 	local configData = {
 		Elements = {},
 		ConfigName = name,
-		SchemaVersion = Solace.ConfigSchemaVersion,
+		SchemaVersion = Solace.ConfigVersion,
 		SaveTime = os.time(),
 	}
 
-	for _, elementData in ipairs(Solace.SaveableElements) do
+	for _, elementData in ipairs(Solace.ConfigElements) do
 		local element = elementData.Element
 		local value = elementData.GetValue()
-		if value ~= nil and not Solace.SaveExclusions[element.Name] then
+		if value ~= nil and not Solace.IgnoreList[element.Name] then
 			table.insert(configData.Elements, {
 				Type = element.Type,
 				Name = element.Name,
@@ -1439,12 +1482,12 @@ function Solace.LoadConfig(name)
 	if not configData or type(configData.Elements) ~= "table" then
 		return false, "Configuration file not found or invalid"
 	end
-	if (tonumber(configData.SchemaVersion) or 1) > Solace.ConfigSchemaVersion then
+	if (tonumber(configData.SchemaVersion) or 1) > Solace.ConfigVersion then
 		return false, "Configuration schema is newer than this UI"
 	end
 
 	for _, elementInfo in ipairs(configData.Elements) do
-		for _, elementData in ipairs(Solace.SaveableElements) do
+		for _, elementData in ipairs(Solace.ConfigElements) do
 			local element = elementData.Element
 			local matchesElement
 			if elementInfo.ElementId ~= nil and elementInfo.ElementId ~= "" and element.Id ~= nil then
@@ -1460,7 +1503,7 @@ function Solace.LoadConfig(name)
 		end
 	end
 
-	Solace.CurrentConfig = name
+	Solace.ActiveConfig = name
 	return true
 end
 
@@ -1468,7 +1511,7 @@ function Solace.DeleteConfig(name)
 	if not name or name == "" then
 		return false, "Config name cannot be empty"
 	end
-	if not tryDeleteFile(Solace.ConfigFolder .. "/" .. name .. ".json") then
+	if not tryDeleteFile(Solace.Folder .. "/" .. name .. ".json") then
 		return false, "Error deleting configuration"
 	end
 	Solace.RefreshConfigList()
@@ -1476,14 +1519,14 @@ function Solace.DeleteConfig(name)
 end
 
 function Solace.RefreshConfigList()
-	Solace.SavedConfigs = {}
-	for _, file in ipairs(tryListFiles(Solace.ConfigFolder)) do
+	Solace.Configs = {}
+	for _, file in ipairs(tryListFiles(Solace.Folder)) do
 		local configName = string.match(file, "([^/\\]+)%.json$")
 		if configName and not SettingsFiles[configName] then
-			table.insert(Solace.SavedConfigs, configName)
+			table.insert(Solace.Configs, configName)
 		end
 	end
-	return true, Solace.SavedConfigs
+	return true, Solace.Configs
 end
 
 function Solace.SafeCallback(Function, ...)
@@ -1525,17 +1568,17 @@ function Solace.RepositionNotifications()
 	local spacing = 10
 	local startOffset = 10
 
-	for i, notificationData in ipairs(Solace.ActiveNotifications) do
+	for i, notificationData in ipairs(Solace.Notifications) do
 		if notificationData.Frame and notificationData.Frame.Parent then
 			local yOffset = startOffset
 
 			for j = 1, i - 1 do
 				if
-					Solace.ActiveNotifications[j]
-					and Solace.ActiveNotifications[j].Frame
-					and Solace.ActiveNotifications[j].Frame.Parent
+					Solace.Notifications[j]
+					and Solace.Notifications[j].Frame
+					and Solace.Notifications[j].Frame.Parent
 				then
-					yOffset = yOffset + Solace.ActiveNotifications[j].Frame.Size.Y.Offset + spacing
+					yOffset = yOffset + Solace.Notifications[j].Frame.Size.Y.Offset + spacing
 				end
 			end
 
@@ -1558,9 +1601,9 @@ function Solace.RepositionNotifications()
 end
 
 function Solace.RemoveNotification(notificationId)
-	for i, notificationData in ipairs(Solace.ActiveNotifications) do
+	for i, notificationData in ipairs(Solace.Notifications) do
 		if notificationData.Id == notificationId then
-			table.remove(Solace.ActiveNotifications, i)
+			table.remove(Solace.Notifications, i)
 			break
 		end
 	end
@@ -2073,7 +2116,7 @@ end
 local function createSelectionBar(parent, x, selected, zIndex)
 	local bar = Solace.Instance("Frame", {
 		Parent = parent,
-		BackgroundColor3 = Solace.AccentColor,
+		BackgroundColor3 = Solace.Accent,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -2129,8 +2172,8 @@ function Solace.ValidateKeySystem(keyConfig)
 	end
 	keyConfig = applyConfigAliases(keyConfig)
 	local providers = buildKeyProviders(keyConfig)
-	local savedFolder = keyConfig.Folder or Solace.ConfigFolder .. "/Keys"
-	ensureFolder(Solace.ConfigFolder)
+	local savedFolder = keyConfig.Folder or Solace.Folder .. "/Keys"
+	ensureFolder(Solace.Folder)
 	ensureFolder(savedFolder)
 	local keyPath = savedFolder .. "/" .. tostring(LocalPlayer.UserId) .. ".key"
 	local selectedProvider = 1
@@ -2206,8 +2249,8 @@ function Solace.ValidateKeySystem(keyConfig)
 		Size = UDim2.new(0, 410, 0, hasProviderChoice and 250 or 210),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Solace.MainFrameColor,
-		BackgroundTransparency = Solace.UITransparency,
+		BackgroundColor3 = Solace.BackgroundColor,
+		BackgroundTransparency = Solace.Transparency,
 		BorderSizePixel = 0,
 		Active = true,
 	})
@@ -2229,7 +2272,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		Parent = panel,
 		Size = UDim2.new(1, 0, 0, 26),
 		BackgroundTransparency = 1,
-		FontFace = Solace.CustomFontBold,
+		FontFace = Solace.BoldFont,
 		Text = tostring(keyTitle),
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextSize = 21,
@@ -2240,7 +2283,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		Parent = panel,
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundTransparency = 1,
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = keyConfig.Description or "Enter your key to continue.",
 		TextColor3 = Color3.fromRGB(185, 185, 185),
 		TextSize = 14,
@@ -2250,7 +2293,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	})
 	local inputFrame = Solace.Instance("Frame", {
 		Parent = panel,
-		BackgroundColor3 = Solace.FrameColor,
+		BackgroundColor3 = Solace.ElementColor,
 		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 32),
@@ -2273,9 +2316,9 @@ function Solace.ValidateKeySystem(keyConfig)
 	Solace.Instance("UIGradient", {
 		Parent = inputAccentBar,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
-			ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-			ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
+			ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+			ColorSequenceKeypoint.new(0.5, Solace.Accent),
+			ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
 		}),
 	})
 	Solace.Instance("ImageLabel", {
@@ -2292,7 +2335,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -42, 1, -6),
 		Position = UDim2.new(0, 34, 0, 3),
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = "",
 		PlaceholderText = "Enter your key",
 		PlaceholderColor3 = Color3.fromRGB(160, 160, 160),
@@ -2309,7 +2352,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		Parent = panel,
 		Size = UDim2.new(1, 0, 0, 22),
 		BackgroundTransparency = 1,
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = "",
 		TextColor3 = Color3.fromRGB(255, 130, 130),
 		TextSize = 13,
@@ -2324,10 +2367,10 @@ function Solace.ValidateKeySystem(keyConfig)
 	local getButton = Solace.Instance("TextButton", {
 		Parent = actions,
 		Size = UDim2.new(0.48, 0, 1, 0),
-		BackgroundColor3 = Solace.AccentColor,
+		BackgroundColor3 = Solace.Accent,
 		BackgroundTransparency = 0.14,
 		BorderSizePixel = 0,
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = "Get Key",
 		TextColor3 = Color3.fromRGB(240, 240, 240),
 		TextSize = 14,
@@ -2337,10 +2380,10 @@ function Solace.ValidateKeySystem(keyConfig)
 		Parent = actions,
 		Size = UDim2.new(0.48, 0, 1, 0),
 		Position = UDim2.new(0.52, 0, 0, 0),
-		BackgroundColor3 = Solace.AccentColor,
+		BackgroundColor3 = Solace.Accent,
 		BackgroundTransparency = 0.14,
 		BorderSizePixel = 0,
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = "Validate",
 		TextColor3 = Color3.fromRGB(240, 240, 240),
 		TextSize = 14,
@@ -2361,7 +2404,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		local selector = Solace.Instance("TextButton", {
 			Parent = panel,
 			Size = UDim2.new(1, 0, 0, 32),
-			BackgroundColor3 = Solace.FrameColor,
+			BackgroundColor3 = Solace.ElementColor,
 			BackgroundTransparency = 0.55,
 			BorderSizePixel = 0,
 			Text = "",
@@ -2382,7 +2425,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			Parent = selector,
 			Size = UDim2.new(1, -60, 1, 0),
 			BackgroundTransparency = 1,
-			FontFace = Solace.CustomFont,
+			FontFace = Solace.Font,
 			TextColor3 = Color3.fromRGB(240, 240, 240),
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -2465,7 +2508,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			local row = Solace.Instance("TextButton", {
 				Parent = list,
 				Size = UDim2.new(1, 0, 0, rowHeight),
-				BackgroundColor3 = Solace.FrameColor,
+				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 0.55,
 				BorderSizePixel = 0,
 				Text = "",
@@ -2490,7 +2533,7 @@ function Solace.ValidateKeySystem(keyConfig)
 				Size = UDim2.new(1, icon and -42 or -18, 1, 0),
 				Position = UDim2.new(0, icon and 34 or 10, 0, 0),
 				BackgroundTransparency = 1,
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = tostring(provider.Name),
 				TextColor3 = Color3.fromRGB(185, 185, 185),
 				TextSize = 13,
@@ -2636,8 +2679,8 @@ end
 function Solace.Notify(config)
 	config = type(config) == "table" and config or {}
 	local parent = getInterfaceParent()
-	Solace.NotificationCounter = Solace.NotificationCounter + 1
-	local notificationId = Solace.NotificationCounter
+	Solace.NotificationCount = Solace.NotificationCount + 1
+	local notificationId = Solace.NotificationCount
 
 	local NotificationHolder = Solace.Instance("ScreenGui", {
 		Name = "Notification",
@@ -2656,8 +2699,8 @@ function Solace.Notify(config)
 
 	local Notification = Solace.Instance("Frame", {
 		Parent = NotificationHolder,
-		BackgroundColor3 = Solace.MainFrameColor:Lerp(Color3.new(1, 1, 1), 0.04),
-		BackgroundTransparency = Solace.UITransparency,
+		BackgroundColor3 = Solace.BackgroundColor:Lerp(Color3.new(1, 1, 1), 0.04),
+		BackgroundTransparency = Solace.Transparency,
 		BorderSizePixel = 0,
 		Size = UDim2.new(0, notificationWidth, 0, notificationHeight),
 		Position = UDim2.new(1, notificationWidth + 20, 1, -notificationHeight - 10),
@@ -2682,7 +2725,7 @@ function Solace.Notify(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -24, 0, 18),
 		Position = UDim2.new(0, 12, 0, 11),
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = titleText,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextSize = 14,
@@ -2698,7 +2741,7 @@ function Solace.Notify(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -24, 0, 30),
 		Position = UDim2.new(0, 12, 0, 31),
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = contentText,
 		TextColor3 = Color3.fromRGB(160, 160, 160),
 		TextSize = 13,
@@ -2711,8 +2754,8 @@ function Solace.Notify(config)
 
 	local ProgressBar = Solace.Instance("Frame", {
 		Parent = Notification,
-		BackgroundColor3 = Solace.FrameColor,
-		BackgroundTransparency = Solace.FrameTransparency,
+		BackgroundColor3 = Solace.ElementColor,
+		BackgroundTransparency = Solace.ElementTransparency,
 		Size = UDim2.new(1, -24, 0, 3),
 		Position = UDim2.new(0, 12, 0, notificationHeight - 10),
 		ZIndex = 101,
@@ -2726,7 +2769,7 @@ function Solace.Notify(config)
 
 	local ProgressFill = Solace.Instance("Frame", {
 		Parent = ProgressBar,
-		BackgroundColor3 = Solace.AccentColor,
+		BackgroundColor3 = Solace.Accent,
 		Size = UDim2.new(0, 0, 1, 0),
 		ZIndex = 101,
 		BorderSizePixel = 0,
@@ -2737,7 +2780,7 @@ function Solace.Notify(config)
 		CornerRadius = UDim.new(1, 0),
 	})
 
-	table.insert(Solace.ActiveNotifications, {
+	table.insert(Solace.Notifications, {
 		Id = notificationId,
 		Frame = Notification,
 		Holder = NotificationHolder,
@@ -2805,20 +2848,20 @@ function Solace.Destroy()
 	trackedConnections = {}
 	table.clear(trackedTweens)
 
-	for _, notificationData in ipairs(Solace.ActiveNotifications) do
+	for _, notificationData in ipairs(Solace.Notifications) do
 		if notificationData.Holder and notificationData.Holder.Parent then
 			notificationData.Holder:Destroy()
 		end
 	end
 
-	Solace.ActiveNotifications = {}
-	Solace.SliderElements = {}
-	Solace.SaveableElements = {}
+	Solace.Notifications = {}
+	Solace.Sliders = {}
+	Solace.ConfigElements = {}
 	Solace.Options = {}
-	if Solace.UI and Solace.UI.Parent then
-		Solace.UI:Destroy()
+	if Solace.Gui and Solace.Gui.Parent then
+		Solace.Gui:Destroy()
 	end
-	Solace.UI = nil
+	Solace.Gui = nil
 end
 
 Solace.Create = LPH_NO_VIRTUALIZE(function(config)
@@ -2826,7 +2869,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	isDestroyed = false
 
 	if config.ConfigFolder then
-		Solace.ConfigFolder = config.ConfigFolder
+		Solace.Folder = config.ConfigFolder
 	end
 	if config.Font then
 		Solace.SetFont(config.Font)
@@ -2834,16 +2877,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	if config.Background then
 		if config.Background.Image then
-			Solace.BackgroundSettings.Image = tostring(config.Background.Image)
+			Solace.Background.Image = tostring(config.Background.Image)
 		end
 		if config.Background.Transparency ~= nil then
-			Solace.BackgroundSettings.Transparency = math.clamp(config.Background.Transparency, 0, 1)
+			Solace.Background.Transparency = math.clamp(config.Background.Transparency, 0, 1)
 		end
 	end
 
 	if config.AccentColor ~= nil then
 		if typeof(config.AccentColor) == "Color3" then
-			Solace.AccentColor = config.AccentColor
+			Solace.Accent = config.AccentColor
 		else
 			print("Create: AccentColor must be a Color3, keeping previous accent color")
 		end
@@ -2871,7 +2914,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		IgnoreGuiInset = true,
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 	})
-	Solace.UI = SolaceUI
+	Solace.Gui = SolaceUI
 
 	local antiTamperSupported = getrawmetatable ~= nil
 		and setreadonly ~= nil
@@ -2895,16 +2938,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		setreadonly(mt, true)
 	end
 
-	local savedWidth = Solace.SavedResize.Width or Solace.DefaultResize.Width
-	local savedHeight = Solace.SavedResize.Height or Solace.DefaultResize.Height
+	local savedWidth = Solace.SavedSize.Width or Solace.DefaultSize.Width
+	local savedHeight = Solace.SavedSize.Height or Solace.DefaultSize.Height
 
 	local uiSize = UDim2.new(0, savedWidth, 0, savedHeight)
 
 	local Main = Solace.Instance("Frame", {
 		Parent = SolaceUI,
-		BackgroundColor3 = Solace.MainFrameColor,
+		BackgroundColor3 = Solace.BackgroundColor,
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
-		BackgroundTransparency = Solace.UITransparency,
+		BackgroundTransparency = Solace.Transparency,
 		BorderSizePixel = 0,
 		Size = uiSize,
 		Position = UDim2.new(0.5, 0, 0.5, 0),
@@ -2921,14 +2964,14 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local MainUIScale = Solace.Instance("UIScale", {
 		Parent = Main,
-		Scale = Solace.UIScale,
+		Scale = Solace.Scale,
 	})
 
-	if Solace.BackgroundSettings.Image and Solace.BackgroundSettings.Image ~= "" then
+	if Solace.Background.Image and Solace.Background.Image ~= "" then
 		Solace.BackgroundImage = Solace.Instance("ImageLabel", {
 			Parent = Main,
-			Image = Solace.BackgroundSettings.Image,
-			ImageTransparency = Solace.BackgroundSettings.Transparency,
+			Image = Solace.Background.Image,
+			ImageTransparency = Solace.Background.Transparency,
 			Size = UDim2.new(1, 0, 1, 0),
 			Position = UDim2.new(0, 0, 0, 0),
 			BackgroundTransparency = 1,
@@ -3000,7 +3043,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				or input.UserInputType == Enum.UserInputType.Touch
 			)
 		then
-			if Solace.CurrentActiveSlider then
+			if Solace.DraggingSlider then
 				return
 			end
 			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
@@ -3011,8 +3054,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Main.Size = UDim2.new(0, newWidth, 0, newHeight)
 
-			Solace.SavedResize.Width = newWidth
-			Solace.SavedResize.Height = newHeight
+			Solace.SavedSize.Width = newWidth
+			Solace.SavedSize.Height = newHeight
 		end
 	end))
 
@@ -3034,7 +3077,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local TopBar = Solace.Instance("Frame", {
 		Parent = Main,
-		BackgroundColor3 = Solace.MainFrameColor,
+		BackgroundColor3 = Solace.BackgroundColor,
 		BackgroundTransparency = 1,
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 		BorderSizePixel = 0,
@@ -3113,7 +3156,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		Parent = TitleRow,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(0, 0, 1, 0),
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = config.Name or config.Title or "Solace UI",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextSize = 13,
@@ -3127,7 +3170,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Parent = TitleRow,
 			BackgroundTransparency = 1,
 			Size = UDim2.new(0, 0, 1, 0),
-			FontFace = Solace.CustomFont,
+			FontFace = Solace.Font,
 			Text = config.Subtitle,
 			TextColor3 = Color3.fromRGB(140, 140, 140),
 			TextSize = 11,
@@ -3141,7 +3184,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local TabsBar = Solace.Instance("Frame", {
 		Parent = Main,
-		BackgroundColor3 = Solace.MainFrameColor,
+		BackgroundColor3 = Solace.BackgroundColor,
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 0, 0, 30),
 		Size = UDim2.new(0, config.TabWidth or 130, 1, -30),
@@ -3155,8 +3198,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local ProfileFrame = Solace.Instance("Frame", {
 		Parent = TabsBar,
-		BackgroundColor3 = Solace.FrameColor,
-		BackgroundTransparency = Solace.FrameTransparency,
+		BackgroundColor3 = Solace.ElementColor,
+		BackgroundTransparency = Solace.ElementTransparency,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 50),
 		Position = UDim2.new(0, 6, 1, -58),
@@ -3200,8 +3243,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -52, 0, 16),
 		Position = UDim2.new(0, 50, 0, 10),
-		FontFace = Solace.CustomFont,
-		Text = Solace.PrivacyEnabled and "Anonymous" or LocalPlayer.DisplayName,
+		FontFace = Solace.Font,
+		Text = Solace.HideIdentity and "Anonymous" or LocalPlayer.DisplayName,
 		TextColor3 = Color3.fromRGB(240, 240, 240),
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3214,8 +3257,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -52, 0, 14),
 		Position = UDim2.new(0, 50, 0, 26),
-		FontFace = Solace.CustomFont,
-		Text = Solace.PrivacyEnabled and "@Anonymous" or ("@" .. LocalPlayer.Name),
+		FontFace = Solace.Font,
+		Text = Solace.HideIdentity and "@Anonymous" or ("@" .. LocalPlayer.Name),
 		TextColor3 = Color3.fromRGB(140, 140, 140),
 		TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -3224,7 +3267,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	})
 
 	local function UpdatePrivacyDisplay()
-		if Solace.PrivacyEnabled then
+		if Solace.HideIdentity then
 			PlayerDisplayName.Text = "Anonymous"
 			PlayerRealName.Text = "@Anonymous"
 		else
@@ -3275,7 +3318,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local TabSelector = Solace.Instance("Frame", {
 		Parent = TabSelectorFrame,
-		BackgroundColor3 = Solace.AccentColor,
+		BackgroundColor3 = Solace.Accent,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Size = UDim2.new(0, 4, 0, 0),
@@ -3291,7 +3334,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local SearchFrame = Solace.Instance("Frame", {
 		Parent = TabsBar,
-		BackgroundColor3 = Solace.FrameColor,
+		BackgroundColor3 = Solace.ElementColor,
 		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, -16, 0, 28),
@@ -3318,9 +3361,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	Solace.Instance("UIGradient", {
 		Parent = SearchAccentBar,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
-			ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-			ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
+			ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+			ColorSequenceKeypoint.new(0.5, Solace.Accent),
+			ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
 		}),
 	})
 
@@ -3339,7 +3382,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -30, 1, -6),
 		Position = UDim2.new(0, 26, 0, 3),
-		FontFace = Solace.CustomFont,
+		FontFace = Solace.Font,
 		Text = "",
 		PlaceholderText = "Search",
 		PlaceholderColor3 = Color3.fromRGB(160, 160, 160),
@@ -3479,7 +3522,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	local Content = Solace.Instance("Frame", {
 		Parent = Main,
-		BackgroundColor3 = Solace.MainFrameColor,
+		BackgroundColor3 = Solace.BackgroundColor,
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, config.TabWidth or 130, 0, 30),
 		Size = UDim2.new(1, -(config.TabWidth or 130), 1, -30),
@@ -3541,7 +3584,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -5, 1, 0),
 				Position = UDim2.new(0, 5, 0, 0),
-				FontFace = Solace.CustomFontBold,
+				FontFace = Solace.BoldFont,
 				Text = SectionText,
 				TextColor3 = Color3.fromRGB(110, 110, 110),
 				TextSize = 11,
@@ -3553,13 +3596,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		local TabBtn = Solace.Instance("TextButton", {
 			Parent = TabHolder,
-			BackgroundColor3 = Solace.FrameColor,
+			BackgroundColor3 = Solace.ElementColor,
 			BackgroundTransparency = 1,
 			BorderColor3 = Color3.fromRGB(55, 55, 55),
 			BorderSizePixel = 0,
 			Size = UDim2.new(1, 8, 0, 36),
 			Position = UDim2.new(0, -4, 0, 0),
-			FontFace = Solace.CustomFont,
+			FontFace = Solace.Font,
 			Text = "",
 			TextColor3 = Color3.fromRGB(240, 240, 240),
 			TextSize = 14,
@@ -3604,7 +3647,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, -(textOffset + 20), 1, 0),
 			Position = UDim2.new(0, textOffset, 0, 0),
-			FontFace = Solace.CustomFont,
+			FontFace = Solace.Font,
 			Text = tostring(config.Name or ""),
 			TextColor3 = Color3.fromRGB(130, 130, 130),
 			TextSize = 15,
@@ -3634,7 +3677,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		local Container = Solace.Instance("ScrollingFrame", {
 			Parent = ContainerWrapper,
-			BackgroundColor3 = Solace.MainFrameColor,
+			BackgroundColor3 = Solace.BackgroundColor,
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 1, 0),
 			CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -3715,7 +3758,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				oldTab.Text.TextTransparency = 0
 				oldTab.Text.TextColor3 = Color3.fromRGB(130, 130, 130)
 
-				oldTab.Button.BackgroundColor3 = Solace.FrameColor
+				oldTab.Button.BackgroundColor3 = Solace.ElementColor
 				oldTab.Button.BackgroundTransparency = 1
 				oldTab.Button.BorderSizePixel = 0
 				oldTab.Button.BorderColor3 = Color3.fromRGB(55, 55, 55)
@@ -3775,8 +3818,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				hoverTween = nil
 			end
 
-			TabBtn.BackgroundColor3 = Solace.TabSelectedColor
-			TabBtn.BackgroundTransparency = Solace.TabSelectedTransparency
+			TabBtn.BackgroundColor3 = Solace.TabColor
+			TabBtn.BackgroundTransparency = Solace.TabTransparency
 			TabBtn.BorderSizePixel = 0
 
 			local existingGradient = TabBtn:FindFirstChildOfClass("UIGradient")
@@ -3826,7 +3869,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 				local tweenInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 				hoverTween = TweenService:Create(TabBtn, tweenInfo, {
-					BackgroundColor3 = Solace.TabSelectedColor,
+					BackgroundColor3 = Solace.TabColor,
 					BackgroundTransparency = 0.82,
 				})
 				trackTween(hoverTween)
@@ -3841,7 +3884,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 				local tweenInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 				hoverTween = TweenService:Create(TabBtn, tweenInfo, {
-					BackgroundColor3 = Solace.FrameColor,
+					BackgroundColor3 = Solace.ElementColor,
 					BackgroundTransparency = 1,
 				})
 				trackTween(hoverTween)
@@ -3894,8 +3937,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local BtnFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
@@ -3913,7 +3956,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 1, 0),
 				Position = UDim2.new(0, 0, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -3929,7 +3972,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, -20, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -3993,9 +4036,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Solace.Instance("UIGradient", {
 					Parent = CollapseGradientLine,
 					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
-						ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-						ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
+						ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+						ColorSequenceKeypoint.new(0.5, Solace.Accent),
+						ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
 					}),
 				})
 
@@ -4055,7 +4098,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BtnFrame,
 					TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 					{
-						BackgroundTransparency = Solace.FrameTransparency,
+						BackgroundTransparency = Solace.ElementTransparency,
 					}
 				)
 				trackTween(tween)
@@ -4243,8 +4286,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local Toggle = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
@@ -4262,7 +4305,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -60, 1, 0),
 				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -4277,7 +4320,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, -70, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -4341,7 +4384,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				local stroke = ToggleRail:FindFirstChild("UIStroke")
 				local enabled = GetValue()
 				local railTween = TweenService:Create(ToggleRail, tweenInfo, {
-					BackgroundColor3 = enabled and Solace.AccentColor or Color3.fromRGB(50, 50, 50),
+					BackgroundColor3 = enabled and Solace.Accent or Color3.fromRGB(50, 50, 50),
 				})
 				local knobTween = TweenService:Create(ToggleKnob, tweenInfo, {
 					Position = enabled and UDim2.new(0, 20, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
@@ -4396,7 +4439,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -4418,8 +4461,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local Checkbox = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
@@ -4437,7 +4480,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -60, 1, 0),
 				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -4452,7 +4495,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, -70, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -4512,7 +4555,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				local stroke = CheckboxBox:FindFirstChild("UIStroke")
 				local checked = GetValue()
 				local boxTween = TweenService:Create(CheckboxBox, tweenInfo, {
-					BackgroundColor3 = checked and Solace.AccentColor or Color3.fromRGB(50, 50, 50),
+					BackgroundColor3 = checked and Solace.Accent or Color3.fromRGB(50, 50, 50),
 				})
 				local iconGoal = { ImageTransparency = checked and 0 or 1 }
 				if checked then
@@ -4568,7 +4611,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -4590,8 +4633,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local Dropdown = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
@@ -4609,7 +4652,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Parent = Dropdown,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 1, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = "",
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -4622,7 +4665,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.6, 0, 1, 0),
 				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -4636,7 +4679,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(0.6, -10, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -4682,7 +4725,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.3, -21, 1, 0),
 				Position = UDim2.new(0.65, 5, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = IsMulti and FormatDisplayText(SelectedValues) or FormatDisplayText(SelectedValue),
 				TextColor3 = Color3.fromRGB(255, 255, 255),
 				TextSize = 14,
@@ -4704,7 +4747,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local DropFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
+				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 0.55,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
@@ -4728,7 +4771,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local OptionsHolder = Solace.Instance("ScrollingFrame", {
 				Parent = DropFrame,
-				BackgroundColor3 = Solace.FrameColor,
+				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 1, 0),
 				Position = UDim2.new(0, 0, 0, 0),
@@ -4904,7 +4947,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 							BorderColor3 = Color3.fromRGB(55, 55, 55),
 							BorderSizePixel = 0,
 							Size = UDim2.new(1, -4, 0, 28),
-							FontFace = Solace.CustomFont,
+							FontFace = Solace.Font,
 							Text = tostring(opt),
 							TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
 							TextSize = 14,
@@ -5035,7 +5078,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -5066,8 +5109,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local Slider = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
@@ -5084,7 +5127,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0, 120, 0, 16),
 				Position = hasDescription and UDim2.new(0, 10, 0, 10) or UDim2.new(0, 10, 0, 15),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -5098,7 +5141,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, -70, 0, 16),
 					Position = UDim2.new(0, 10, 0, 28),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -5127,7 +5170,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0, 50, 0, 16),
 				Position = UDim2.new(1, -60, 0, hasDescription and 10 or 15),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = "",
 				TextColor3 = Color3.fromRGB(255, 255, 255),
 				TextSize = 14,
@@ -5152,7 +5195,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local FillBar = Solace.Instance("Frame", {
 				Parent = SliderBar,
-				BackgroundColor3 = Solace.AccentColor,
+				BackgroundColor3 = Solace.Accent,
 				Size = UDim2.new(0, 0, 1, 0),
 				ZIndex = 2,
 				BorderSizePixel = 0,
@@ -5282,19 +5325,19 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
 				then
-					if isDraggingSlider or (Solace.CurrentActiveSlider and Solace.CurrentActiveSlider ~= Slider) then
+					if isDraggingSlider or (Solace.DraggingSlider and Solace.DraggingSlider ~= Slider) then
 						return
 					end
 
 					isDraggingSlider = true
 					activeSliderInput = input
-					Solace.CurrentActiveSlider = Slider
+					Solace.DraggingSlider = Slider
 
 					if scrollContainer and scrollContainer:IsA("ScrollingFrame") then
 						scrollContainer.ScrollingEnabled = false
 					end
 
-					for _, sliderElement in ipairs(Solace.SliderElements) do
+					for _, sliderElement in ipairs(Solace.Sliders) do
 						if sliderElement ~= Slider then
 							local otherSliderButton = sliderElement:FindFirstChild("Track")
 								and sliderElement.Track:FindFirstChild("Hitbox")
@@ -5311,13 +5354,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end))
 
 			trackConnection(SliderButton.MouseEnter:Connect(function()
-				if not Solace.CurrentActiveSlider then
+				if not Solace.DraggingSlider then
 					SliderKnob.Size = UDim2.new(0, 7, 0, 18)
 				end
 			end))
 
 			trackConnection(SliderButton.MouseLeave:Connect(function()
-				if not Solace.CurrentActiveSlider then
+				if not Solace.DraggingSlider then
 					SliderKnob.Size = UDim2.new(0, 5, 0, 14)
 				end
 			end))
@@ -5350,13 +5393,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					then
 						isDraggingSlider = false
 						activeSliderInput = nil
-						Solace.CurrentActiveSlider = nil
+						Solace.DraggingSlider = nil
 
 						if scrollContainer and scrollContainer:IsA("ScrollingFrame") then
 							scrollContainer.ScrollingEnabled = true
 						end
 
-						for _, sliderElement in ipairs(Solace.SliderElements) do
+						for _, sliderElement in ipairs(Solace.Sliders) do
 							local otherSliderButton = sliderElement:FindFirstChild("Track")
 								and sliderElement.Track:FindFirstChild("Hitbox")
 							if otherSliderButton then
@@ -5389,7 +5432,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -5428,8 +5471,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local Input = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
@@ -5447,7 +5490,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.5, 0, 1, 0),
 				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -5461,7 +5504,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(0.5, -10, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -5479,7 +5522,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local TextBoxFrame = Solace.Instance("Frame", {
 				Parent = Input,
-				BackgroundColor3 = Solace.FrameColor,
+				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 0.55,
 				BorderSizePixel = 0,
 				Size = UDim2.new(0, 150, 0, 34),
@@ -5505,9 +5548,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.Instance("UIGradient", {
 				Parent = InputAccentBar,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
-					ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-					ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
+					ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+					ColorSequenceKeypoint.new(0.5, Solace.Accent),
+					ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
 				}),
 			})
 
@@ -5532,7 +5575,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -14 - iconOffset, 1, -6),
 				Position = UDim2.new(0, 8 + iconOffset, 0, 3),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = tostring(config.Default or ""),
 				PlaceholderText = config.Placeholder or (IsNumeric and "Number here" or "Text here"),
 				PlaceholderColor3 = Color3.fromRGB(160, 160, 160),
@@ -5659,7 +5702,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetInputValue,
@@ -5682,8 +5725,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local KeybindFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
@@ -5701,7 +5744,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -120, 0, 16),
 				Position = hasDescription and UDim2.new(0, 10, 0, 8) or UDim2.new(0, 10, 0, 15),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -5715,7 +5758,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, -120, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -5802,7 +5845,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local KeyPill = Solace.Instance("Frame", {
 				Parent = KeybindFrame,
-				BackgroundColor3 = Solace.FrameColor,
+				BackgroundColor3 = Solace.ElementColor,
 				BackgroundTransparency = 0.55,
 				BorderSizePixel = 0,
 				Size = UDim2.new(0, 100, 0, 28),
@@ -5828,9 +5871,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.Instance("UIGradient", {
 				Parent = KeyAccentBar,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
-					ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-					ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
+					ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+					ColorSequenceKeypoint.new(0.5, Solace.Accent),
+					ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
 				}),
 			})
 
@@ -5839,7 +5882,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -8, 1, -4),
 				Position = UDim2.new(0, 4, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = FormatKeyName(CurrentKey),
 				TextColor3 = Color3.fromRGB(255, 255, 255),
 				TextSize = 12,
@@ -6018,7 +6061,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = GetValue,
@@ -6046,8 +6089,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local PickerFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
@@ -6064,7 +6107,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -60, 1, 0),
 				Position = hasDescription and UDim2.new(0, 10, 0, -8) or UDim2.new(0, 10, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -6078,7 +6121,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, -70, 0, 12),
 					Position = UDim2.new(0, 10, 0, 24),
-					FontFace = Solace.CustomFont,
+					FontFace = Solace.Font,
 					Text = config.Description,
 					TextColor3 = Color3.fromRGB(140, 140, 140),
 					TextSize = 12,
@@ -6191,8 +6234,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 				local Dialog = Solace.Instance("Frame", {
 					Parent = Overlay,
-					BackgroundColor3 = Solace.MainFrameColor,
-					BackgroundTransparency = Solace.UITransparency,
+					BackgroundColor3 = Solace.BackgroundColor,
+					BackgroundTransparency = Solace.Transparency,
 					BorderSizePixel = 0,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
@@ -6214,7 +6257,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Parent = Content,
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, 0, 0, 22),
-					FontFace = Solace.CustomFontBold,
+					FontFace = Solace.BoldFont,
 					Text = tostring(config.Name or "Color Picker"),
 					TextColor3 = Color3.fromRGB(255, 255, 255),
 					TextSize = 18,
@@ -6351,7 +6394,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				local function CreateField(label, order)
 					local field = Solace.Instance("Frame", {
 						Parent = Fields,
-						BackgroundColor3 = Solace.FrameColor,
+						BackgroundColor3 = Solace.ElementColor,
 						BackgroundTransparency = 0.55,
 						BorderSizePixel = 0,
 						Size = UDim2.fromOffset(fieldWidth, fieldHeight),
@@ -6371,9 +6414,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Solace.Instance("UIGradient", {
 						Parent = accent,
 						Color = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
-							ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-							ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
+							ColorSequenceKeypoint.new(0, darkenColor(Solace.Accent)),
+							ColorSequenceKeypoint.new(0.5, Solace.Accent),
+							ColorSequenceKeypoint.new(1, darkenColor(Solace.Accent)),
 						}),
 					})
 					Solace.Instance("TextLabel", {
@@ -6382,7 +6425,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						AnchorPoint = Vector2.new(1, 0),
 						Position = UDim2.new(1, -8, 0, 0),
 						Size = UDim2.new(0, 40, 1, -2),
-						FontFace = Solace.CustomFont,
+						FontFace = Solace.Font,
 						Text = label,
 						TextColor3 = Color3.fromRGB(160, 160, 160),
 						TextTransparency = 0.4,
@@ -6395,7 +6438,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						BackgroundTransparency = 1,
 						Position = UDim2.new(0, 8, 0, 0),
 						Size = UDim2.new(1, -56, 1, -2),
-						FontFace = Solace.CustomFont,
+						FontFace = Solace.Font,
 						Text = "",
 						TextColor3 = Color3.fromRGB(255, 255, 255),
 						TextSize = 12,
@@ -6555,12 +6598,12 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				local function CreateDialogButton(text, position, primary, callback)
 					local button = Solace.Instance("TextButton", {
 						Parent = Buttons,
-						BackgroundColor3 = primary and Solace.AccentColor or Solace.FrameColor,
+						BackgroundColor3 = primary and Solace.Accent or Solace.ElementColor,
 						BackgroundTransparency = primary and 0.14 or 0.55,
 						BorderSizePixel = 0,
 						Position = position,
 						Size = UDim2.new(0.5, -3, 1, 0),
-						FontFace = Solace.CustomFont,
+						FontFace = Solace.Font,
 						Text = text,
 						TextColor3 = Color3.fromRGB(240, 240, 240),
 						TextSize = 14,
@@ -6612,7 +6655,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			table.insert(Solace.SaveableElements, {
+			table.insert(Solace.ConfigElements, {
 				Element = element,
 				TabName = Tabs[tabIndex].Name,
 				GetValue = function()
@@ -6636,8 +6679,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local LabelFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 40),
@@ -6672,7 +6715,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -20 - iconOffset, 1, 0),
 				Position = UDim2.new(0, 10 + iconOffset, 0, 0),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = config.Name or "Label",
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 14,
@@ -6760,7 +6803,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -20 - iconOffset, 1, 0),
 				Position = config.Center and UDim2.new(0, 10, 0, 0) or UDim2.new(0, iconOffset, 0, 0),
-				FontFace = Solace.CustomFontBold,
+				FontFace = Solace.BoldFont,
 				Text = config.Name,
 				TextColor3 = Color3.fromRGB(255, 255, 255),
 				TextSize = 17,
@@ -6809,8 +6852,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local ParagraphFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
-				BackgroundColor3 = Solace.FrameColor,
-				BackgroundTransparency = Solace.FrameTransparency,
+				BackgroundColor3 = Solace.ElementColor,
+				BackgroundTransparency = Solace.ElementTransparency,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 0),
@@ -6829,7 +6872,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -20, 0, 26),
 				Position = UDim2.new(0, 10, 0, 5),
-				FontFace = Solace.CustomFontBold,
+				FontFace = Solace.BoldFont,
 				Text = config.Name or config.Title or "Paragraph",
 				TextColor3 = Color3.fromRGB(240, 240, 240),
 				TextSize = 16,
@@ -6842,7 +6885,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -20, 0, 0),
 				Position = UDim2.new(0, 10, 0, 30),
-				FontFace = Solace.CustomFont,
+				FontFace = Solace.Font,
 				Text = ProcessTextFormatting(ProcessLineBreaks(config.Description or config.Content or "Content")),
 				TextColor3 = Color3.fromRGB(140, 140, 140),
 				TextSize = 14,
@@ -6891,15 +6934,15 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 
 			local function hasConfig(name)
-				return name ~= nil and name ~= "" and table.find(Solace.SavedConfigs, name) ~= nil
+				return name ~= nil and name ~= "" and table.find(Solace.Configs, name) ~= nil
 			end
 
 			local configNameInput = tabMethods.Input({
 				Name = "Config Name",
 				Placeholder = "Enter Name",
-				Default = Solace.CurrentConfig,
+				Default = Solace.ActiveConfig,
 				Callback = function(text)
-					Solace.CurrentConfig = text
+					Solace.ActiveConfig = text
 				end,
 			})
 
@@ -6908,19 +6951,19 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local autoLoadButton
 			local configListDropdown = tabMethods.Dropdown({
 				Name = "Saved Configs",
-				Options = Solace.SavedConfigs,
-				Default = Solace.SavedConfigs[1] or "",
+				Options = Solace.Configs,
+				Default = Solace.Configs[1] or "",
 				Callback = function(selected)
 					configNameInput.SetValue(selected)
-					Solace.CurrentConfig = selected
+					Solace.ActiveConfig = selected
 				end,
 			})
 
 			local function saveCurrentConfig()
-				local success, result = Solace.SaveConfig(Solace.CurrentConfig)
+				local success, result = Solace.SaveConfig(Solace.ActiveConfig)
 				if success then
-					configListDropdown.SetOptions(Solace.SavedConfigs)
-					configListDropdown.SetValue(Solace.CurrentConfig)
+					configListDropdown.SetOptions(Solace.Configs)
+					configListDropdown.SetValue(Solace.ActiveConfig)
 				else
 					print("Could not save config: " .. tostring(result))
 				end
@@ -6929,8 +6972,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			tabMethods.Button({
 				Name = "Save New Config",
 				Callback = function()
-					if hasConfig(Solace.CurrentConfig) then
-						print("Config '" .. Solace.CurrentConfig .. "' already exists. Use 'Overwrite Config' instead")
+					if hasConfig(Solace.ActiveConfig) then
+						print("Config '" .. Solace.ActiveConfig .. "' already exists. Use 'Overwrite Config' instead")
 						return
 					end
 					saveCurrentConfig()
@@ -6940,7 +6983,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			tabMethods.Button({
 				Name = "Load Config",
 				Callback = function()
-					local success, result = Solace.LoadConfig(Solace.CurrentConfig)
+					local success, result = Solace.LoadConfig(Solace.ActiveConfig)
 					if not success then
 						print("Could not load config: " .. tostring(result))
 					end
@@ -6950,7 +6993,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			tabMethods.Button({
 				Name = "Overwrite Config",
 				Callback = function()
-					if not hasConfig(Solace.CurrentConfig) then
+					if not hasConfig(Solace.ActiveConfig) then
 						print("Select an existing config to overwrite")
 						return
 					end
@@ -6961,7 +7004,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			tabMethods.Button({
 				Name = "Delete Config",
 				Callback = function()
-					local deletedConfigName = Solace.CurrentConfig
+					local deletedConfigName = Solace.ActiveConfig
 					if not hasConfig(deletedConfigName) then
 						print("Select an existing config to delete")
 						return
@@ -6973,45 +7016,45 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						return
 					end
 
-					if Solace.AutoLoadConfig == deletedConfigName then
-						Solace.AutoLoadConfig = ""
-						Solace.AutoLoadEnabled = false
+					if Solace.StartupConfig == deletedConfigName then
+						Solace.StartupConfig = ""
+						Solace.StartupEnabled = false
 						Solace.SaveAutoLoadSettings()
 						autoLoadButton.SetName("Startup Config: None")
 					end
 
-					configListDropdown.SetOptions(Solace.SavedConfigs)
-					local nextConfig = Solace.SavedConfigs[1] or ""
+					configListDropdown.SetOptions(Solace.Configs)
+					local nextConfig = Solace.Configs[1] or ""
 					configNameInput.SetValue(nextConfig)
-					Solace.CurrentConfig = nextConfig
+					Solace.ActiveConfig = nextConfig
 				end,
 			})
 
-			if Solace.AutoLoadConfig ~= "" and not hasConfig(Solace.AutoLoadConfig) then
-				Solace.AutoLoadConfig = ""
-				Solace.AutoLoadEnabled = false
+			if Solace.StartupConfig ~= "" and not hasConfig(Solace.StartupConfig) then
+				Solace.StartupConfig = ""
+				Solace.StartupEnabled = false
 				Solace.SaveAutoLoadSettings()
 			end
 
 			autoLoadButton = tabMethods.Button({
-				Name = "Startup Config: " .. (Solace.AutoLoadConfig ~= "" and Solace.AutoLoadConfig or "None"),
+				Name = "Startup Config: " .. (Solace.StartupConfig ~= "" and Solace.StartupConfig or "None"),
 				Callback = function()
-					if not hasConfig(Solace.CurrentConfig) then
+					if not hasConfig(Solace.ActiveConfig) then
 						print("Select an existing config to load on startup")
 						return
 					end
-					Solace.AutoLoadConfig = Solace.CurrentConfig
-					Solace.AutoLoadEnabled = true
+					Solace.StartupConfig = Solace.ActiveConfig
+					Solace.StartupEnabled = true
 					Solace.SaveAutoLoadSettings()
-					autoLoadButton.SetName("Startup Config: " .. Solace.CurrentConfig)
+					autoLoadButton.SetName("Startup Config: " .. Solace.ActiveConfig)
 				end,
 			})
 
 			tabMethods.Toggle({
 				Name = "Hide Identity",
-				Default = Solace.PrivacyEnabled,
+				Default = Solace.HideIdentity,
 				Callback = function(state)
-					Solace.PrivacyEnabled = state
+					Solace.HideIdentity = state
 					Solace.SavePrivacySettings()
 					UpdatePrivacyDisplay()
 				end,
@@ -7025,14 +7068,14 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Name = "UI Scale",
 				Min = 75,
 				Max = 125,
-				Default = Solace.UIScale * 100,
+				Default = Solace.Scale * 100,
 				Rounding = 0,
 				Suffix = "%",
 				Callback = function(value)
-					Solace.UIScale = value / 100
+					Solace.Scale = value / 100
 					local scaleTweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 					local scaleTween = TweenService:Create(MainUIScale, scaleTweenInfo, {
-						Scale = Solace.UIScale,
+						Scale = Solace.Scale,
 					})
 					trackTween(scaleTween)
 					scaleTween:Play()
@@ -7146,16 +7189,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		SelectDefaultTab()
 	end)
 
-	if Solace.AutoLoadEnabled and Solace.AutoLoadConfig ~= "" then
+	if Solace.StartupEnabled and Solace.StartupConfig ~= "" then
 		task.spawn(function()
 			local elapsed = 0
 			repeat
 				task.wait(0.1)
 				elapsed = elapsed + 0.1
-			until #Solace.SaveableElements > 0 or elapsed >= 10
-			if #Solace.SaveableElements > 0 then
+			until #Solace.ConfigElements > 0 or elapsed >= 10
+			if #Solace.ConfigElements > 0 then
 				task.wait(0.2)
-				Solace.LoadConfig(Solace.AutoLoadConfig)
+				Solace.LoadConfig(Solace.StartupConfig)
 			end
 		end)
 	end
