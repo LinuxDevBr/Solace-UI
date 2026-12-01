@@ -2067,7 +2067,7 @@ local function CreateSpring(InitialValue, OnStep)
 	return motor
 end
 
-local function CreateSelector(parent, x, selected, Layer)
+local function CreateSelector(parent, x, selected, ZIndex)
 	local bar = Solace.Instance("Frame", {
 		Parent = parent,
 		BackgroundColor3 = Solace.Accent,
@@ -2076,7 +2076,7 @@ local function CreateSelector(parent, x, selected, Layer)
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, x, 0.5, 0),
 		Size = UDim2.new(0, 4, 0, 6),
-		ZIndex = Layer,
+		ZIndex = ZIndex,
 	})
 	Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 2) })
 	local SizeMotor = CreateSpring(6, function(value)
@@ -2102,7 +2102,7 @@ end
 
 local function AnimateOpen(frame)
 	local FinalSize = frame.Size
-	local OriginalClips = frame.ClipsDescendants
+	local ClipsDescendants = frame.ClipsDescendants
 	frame:SetAttribute("Opening", true)
 	frame.ClipsDescendants = true
 	frame.Size = UDim2.new(FinalSize.X.Scale, FinalSize.X.Offset, 0, 100)
@@ -2115,7 +2115,7 @@ local function AnimateOpen(frame)
 	TrackTween(SizeTween)
 	SizeTween:Play()
 	SizeTween.Completed:Once(function()
-		frame.ClipsDescendants = OriginalClips
+		frame.ClipsDescendants = ClipsDescendants
 		frame:SetAttribute("Opening", nil)
 	end)
 end
@@ -2258,7 +2258,7 @@ function Solace.RunKeySystem(KeyConfig)
 		Parent = InputFrame,
 		CornerRadius = UDim.new(0, 8),
 	})
-	local InputLine = Solace.Instance("Frame", {
+	local InputAccent = Solace.Instance("Frame", {
 		Parent = InputFrame,
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		BackgroundTransparency = 0.3,
@@ -2268,7 +2268,7 @@ function Solace.RunKeySystem(KeyConfig)
 		ZIndex = 4,
 	})
 	Solace.Instance("UIGradient", {
-		Parent = InputLine,
+		Parent = InputAccent,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, DarkenColor(Solace.Accent)),
 			ColorSequenceKeypoint.new(0.5, Solace.Accent),
@@ -4581,8 +4581,8 @@ function Solace.Create(config)
 			local function DisplayText(value)
 				if typeof(value) == "table" then
 					if #value > 0 then
-						local ShownText = table.concat(value, ", ")
-						return ShownText:sub(1, 20) .. (#ShownText > 20 and "..." or "")
+						local DisplayText = table.concat(value, ", ")
+						return DisplayText:sub(1, 20) .. (#DisplayText > 20 and "..." or "")
 					else
 						return "None"
 					end
@@ -5156,7 +5156,7 @@ function Solace.Create(config)
 				return math.clamp(value, low, high)
 			end
 
-			local function ApplyValue(value, ShouldFire)
+			local function ApplyValue(value, FireCallback)
 				local min = Slider:GetAttribute("Min")
 				local max = Slider:GetAttribute("Max")
 				Slider:SetAttribute("Value", value)
@@ -5165,7 +5165,7 @@ function Solace.Create(config)
 				SliderKnob.Position = UDim2.new(RelativePos, 0, 0.5, 0)
 				ValueLabel.Text = FormatValue(value)
 				ValueLabel.TextTransparency = 0
-				if ShouldFire then
+				if FireCallback then
 					task.spawn(function()
 						Solace.Callback(config.Callback, value)
 					end)
@@ -6037,14 +6037,14 @@ function Solace.Create(config)
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			})
 
-			local function ApplyValue(color, transparency, ShouldFire)
+			local function ApplyValue(color, transparency, FireCallback)
 				CurrentColor = color
 				if HasTransparency then
 					CurrentTransparency = math.clamp(tonumber(transparency) or CurrentTransparency or 0, 0, 1)
 				end
 				Swatch.BackgroundColor3 = CurrentColor
 				Swatch.BackgroundTransparency = CurrentTransparency or 0
-				if ShouldFire then
+				if FireCallback then
 					local color3, alpha = CurrentColor, CurrentTransparency
 					task.spawn(function()
 						Solace.Callback(config.Callback, color3, alpha)
