@@ -2052,6 +2052,9 @@ local function createSpringMotor(initialValue, onStep)
 	end
 
 	function motor.SetGoal(goal, goalFrequency, goalDampingRatio)
+		if goal ~= goal or goal == math.huge or goal == -math.huge then
+			return
+		end
 		target = goal
 		frequency = goalFrequency or 4
 		dampingRatio = math.clamp(goalDampingRatio or 1, 0.05, 1)
@@ -2064,6 +2067,9 @@ local function createSpringMotor(initialValue, onStep)
 				return
 			end
 			local position, velocity = step(deltaTime)
+			if position ~= position or velocity ~= velocity then
+				position, velocity = target, 0
+			end
 			local complete = math.abs(velocity) < 0.001 and math.abs(position - target) < 0.001
 			motor.Value = complete and target or position
 			motor.Velocity = velocity
@@ -3395,7 +3401,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 		TabSelector.Position = UDim2.new(0, x, 0, value + 18)
 		local now = tick()
-		local deltaTime = now - LastSelectorTime
+		local deltaTime = math.max(now - LastSelectorTime, 1 / 240)
 		if LastSelectorValue ~= nil then
 			SelectorSizeMotor.SetGoal((math.abs(value - LastSelectorValue) / (deltaTime * 60)) + 16)
 			LastSelectorValue = value
