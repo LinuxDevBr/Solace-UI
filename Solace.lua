@@ -2694,7 +2694,7 @@ function Solace.Notify(config)
 
 	Solace.Instance("UICorner", {
 		Parent = Notification,
-		CornerRadius = UDim.new(0, 8),
+		CornerRadius = UDim.new(0, 16),
 	})
 
 	Solace.Instance("TextLabel", {
@@ -3960,7 +3960,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -4308,7 +4308,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -4483,7 +4483,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -4667,7 +4667,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -4952,7 +4952,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 						Solace.Instance("UICorner", {
 							Parent = OptBtn,
-							CornerRadius = UDim.new(0, 9),
+							CornerRadius = UDim.new(0, 8),
 						})
 
 						local optionBar = createSelectorBar(OptBtn, 0, isSelected, 4)
@@ -5129,7 +5129,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -5165,7 +5165,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			Solace.Instance("UICorner", {
 				Parent = ValueLabel,
-				CornerRadius = UDim.new(0, 9),
+				CornerRadius = UDim.new(0, 8),
 			})
 
 			Solace.Instance("UIStroke", {
@@ -5480,7 +5480,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -5734,7 +5734,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
@@ -6097,7 +6097,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = false,
-					TextTruncate = Enum.TextTruncate.None,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 2,
 				})
 			end
