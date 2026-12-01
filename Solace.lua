@@ -1,10 +1,10 @@
-local interfaceName = "IsRunning"
+local runningFlagName = "IsRunning"
 local previousInstance = getgenv().SolaceInstance
 if type(previousInstance) == "table" and type(previousInstance.Destroy) == "function" then
 	pcall(previousInstance.Destroy)
 end
 
-getgenv()[interfaceName] = true
+getgenv()[runningFlagName] = true
 
 local safeClone = cloneref or clonereference or function(x)
 	return x
@@ -34,7 +34,7 @@ local delfile = delfile or getgenv().delfile
 local listfiles = listfiles or getgenv().listfiles
 local getcustomasset = getcustomasset or getsynasset or getgenv().getcustomasset
 
-local function safeEnsureFolder(folder)
+local function ensureFolder(folder)
 	if not isfolder then
 		return
 	end
@@ -44,14 +44,14 @@ local function safeEnsureFolder(folder)
 	end
 end
 
-local function safeWriteFile(path, data)
+local function tryWriteFile(path, data)
 	if not writefile then
 		return false
 	end
 	return (pcall(writefile, path, data))
 end
 
-local function safeReadFile(path)
+local function tryReadFile(path)
 	if not readfile then
 		return nil
 	end
@@ -62,14 +62,14 @@ local function safeReadFile(path)
 	return nil
 end
 
-local function safeDeleteFile(path)
+local function tryDeleteFile(path)
 	if not delfile then
 		return false
 	end
 	return (pcall(delfile, path))
 end
 
-local function safeListFiles(folder)
+local function tryListFiles(folder)
 	if not listfiles then
 		return {}
 	end
@@ -80,37 +80,37 @@ local function safeListFiles(folder)
 	return {}
 end
 
-local activeConnections = {}
-local activeTweens = setmetatable({}, { __mode = "k" })
+local trackedConnections = {}
+local trackedTweens = setmetatable({}, { __mode = "k" })
 local isDestroyed = false
 local connectionsSincePrune = 0
 
-local function addConnection(c)
+local function trackConnection(c)
 	if c then
-		table.insert(activeConnections, c)
+		table.insert(trackedConnections, c)
 		connectionsSincePrune = connectionsSincePrune + 1
 		if connectionsSincePrune >= 200 then
 			connectionsSincePrune = 0
 			local alive = {}
-			for _, connection in ipairs(activeConnections) do
+			for _, connection in ipairs(trackedConnections) do
 				if connection.Connected then
 					table.insert(alive, connection)
 				end
 			end
-			activeConnections = alive
+			trackedConnections = alive
 		end
 	end
 	return c
 end
 
-local function addTween(t)
+local function trackTween(t)
 	if t then
-		activeTweens[t] = true
+		trackedTweens[t] = true
 	end
 	return t
 end
 
-local function selfless(owner, fn)
+local function allowColonCall(owner, fn)
 	return function(first, ...)
 		if first == owner then
 			return fn(...)
@@ -131,7 +131,7 @@ local ConfigAliases = {
 	Providers = { "API" },
 }
 
-local function normalizeConfig(config)
+local function applyConfigAliases(config)
 	local result = {}
 	if type(config) == "table" then
 		for key, value in pairs(config) do
@@ -151,10 +151,10 @@ local function normalizeConfig(config)
 	return result
 end
 
-local function createHandle(instance, elementType, config, methods)
+local function createElementObject(instance, elementType, config, methods)
 	local handle = { Instance = instance, Type = elementType, Name = config and (config.Name or config.Title) }
 	for key, value in pairs(methods or {}) do
-		handle[key] = selfless(handle, value)
+		handle[key] = allowColonCall(handle, value)
 	end
 	if handle.SetValue and not handle.Set then
 		handle.Set = handle.SetValue
@@ -163,7 +163,7 @@ local function createHandle(instance, elementType, config, methods)
 		handle.Get = handle.GetValue
 	end
 	local customSetName = handle.SetName
-	handle.SetName = selfless(handle, function(newName)
+	handle.SetName = allowColonCall(handle, function(newName)
 		newName = tostring(newName)
 		if customSetName then
 			customSetName(newName)
@@ -178,11 +178,11 @@ local function createHandle(instance, elementType, config, methods)
 		end
 		handle.Name = newName
 	end)
-	handle.GetName = selfless(handle, function()
+	handle.GetName = allowColonCall(handle, function()
 		return handle.Name
 	end)
 	local customSetVisible = handle.SetVisible
-	handle.SetVisible = selfless(handle, function(visible)
+	handle.SetVisible = allowColonCall(handle, function(visible)
 		visible = visible and true or false
 		if customSetVisible then
 			customSetVisible(visible)
@@ -190,7 +190,7 @@ local function createHandle(instance, elementType, config, methods)
 		instance.Visible = visible
 	end)
 	local customDestroy = handle.Destroy
-	handle.Destroy = selfless(handle, function()
+	handle.Destroy = allowColonCall(handle, function()
 		if customDestroy then
 			customDestroy()
 		end
@@ -205,13 +205,13 @@ local function createHandle(instance, elementType, config, methods)
 	return setmetatable(handle, { __index = instance })
 end
 
-local function bindPress(objects, onPress)
+local function onTap(objects, onPress)
 	local pressing = false
 	local pressStart = nil
 	local moved = false
 	local activeInput = nil
 	for _, object in ipairs(objects) do
-		addConnection(object.InputBegan:Connect(function(input)
+		trackConnection(object.InputBegan:Connect(function(input)
 			if
 				(
 					input.UserInputType == Enum.UserInputType.Touch
@@ -224,7 +224,7 @@ local function bindPress(objects, onPress)
 				activeInput = input
 			end
 		end))
-		addConnection(object.InputChanged:Connect(function(input)
+		trackConnection(object.InputChanged:Connect(function(input)
 			if
 				pressing
 				and pressStart
@@ -240,7 +240,7 @@ local function bindPress(objects, onPress)
 				end
 			end
 		end))
-		addConnection(object.InputEnded:Connect(function(input)
+		trackConnection(object.InputEnded:Connect(function(input)
 			if
 				(
 					input.UserInputType == Enum.UserInputType.Touch
@@ -1102,48 +1102,48 @@ local function isDebugUser()
 	return false
 end
 
-local remoteImages = {}
+local downloadedIcons = {}
 
-local function isImageData(data)
+local function looksLikeImage(data)
 	return type(data) == "string"
 		and (string.sub(data, 1, 8) == "\137PNG\r\n\26\n" or string.sub(data, 1, 3) == "\255\216\255")
 end
 
-local function resolveRemoteImage(url)
-	if remoteImages[url] then
-		return remoteImages[url]
+local function downloadIconImage(url)
+	if downloadedIcons[url] then
+		return downloadedIcons[url]
 	end
 	if not getcustomasset or not writefile then
 		return nil
 	end
 	local folder = Solace.ConfigFolder .. "/Icons"
-	safeEnsureFolder(Solace.ConfigFolder)
-	safeEnsureFolder(folder)
+	ensureFolder(Solace.ConfigFolder)
+	ensureFolder(folder)
 	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
 	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
 	local path = folder .. "/" .. fileName .. extension
-	if not isImageData(safeReadFile(path)) then
+	if not looksLikeImage(tryReadFile(path)) then
 		local ok, data = pcall(function()
 			return game:HttpGet(url)
 		end)
-		if not ok or not isImageData(data) or not safeWriteFile(path, data) then
+		if not ok or not looksLikeImage(data) or not tryWriteFile(path, data) then
 			return nil
 		end
 	end
 	local ok, asset = pcall(getcustomasset, path)
 	if ok and type(asset) == "string" and asset ~= "" then
-		remoteImages[url] = asset
+		downloadedIcons[url] = asset
 		return asset
 	end
 	return nil
 end
 
-local function resolveIcon(iconInput)
+local function getIconImage(iconInput)
 	if type(iconInput) ~= "string" or iconInput == "" then
 		return nil
 	end
 	if string.find(iconInput, "^https?://") then
-		return resolveRemoteImage(iconInput)
+		return downloadIconImage(iconInput)
 	end
 	if string.find(iconInput, "rbxassetid://", 1, true) then
 		return iconInput
@@ -1173,7 +1173,7 @@ Solace.AccentColor = Color3.fromRGB(0, 120, 212)
 Solace.UITransparency = 0.1
 Solace.UIScale = 0.85
 
-local function accentShade(color)
+local function darkenColor(color)
 	local h, s, v = color:ToHSV()
 	return Color3.fromHSV(h, s, v * 0.4)
 end
@@ -1189,9 +1189,10 @@ Solace.AutoLoadConfig = ""
 Solace.PrivacyEnabled = false
 
 Solace.SaveableElements = {}
+Solace.Options = {}
 Solace.UI = nil
 
-local function resolveElementId(config)
+local function getElementId(config)
 	if not config then
 		return nil
 	end
@@ -1322,13 +1323,13 @@ function Solace.ValidateResizeSize(width, height)
 	return width, height
 end
 
-local function saveSettingsFile(fileName, data)
-	safeEnsureFolder(Solace.ConfigFolder)
-	return safeWriteFile(Solace.ConfigFolder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
+local function writeJsonFile(fileName, data)
+	ensureFolder(Solace.ConfigFolder)
+	return tryWriteFile(Solace.ConfigFolder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
 end
 
-local function loadSettingsFile(fileName)
-	local json = safeReadFile(Solace.ConfigFolder .. "/" .. fileName .. ".json")
+local function readJsonFile(fileName)
+	local json = tryReadFile(Solace.ConfigFolder .. "/" .. fileName .. ".json")
 	if not json then
 		return nil
 	end
@@ -1340,14 +1341,14 @@ local function loadSettingsFile(fileName)
 end
 
 function Solace.SaveResizeSettings()
-	return saveSettingsFile("resize", {
+	return writeJsonFile("resize", {
 		Width = Solace.SavedResize.Width,
 		Height = Solace.SavedResize.Height,
 	})
 end
 
 function Solace.LoadResizeSettings()
-	local data = loadSettingsFile("resize")
+	local data = readJsonFile("resize")
 	if data then
 		Solace.SavedResize.Width, Solace.SavedResize.Height = Solace.ValidateResizeSize(
 			tonumber(data.Width) or Solace.DefaultResize.Width,
@@ -1357,14 +1358,14 @@ function Solace.LoadResizeSettings()
 end
 
 function Solace.SaveAutoLoadSettings()
-	return saveSettingsFile("autoload", {
+	return writeJsonFile("autoload", {
 		Enabled = Solace.AutoLoadEnabled,
 		ConfigName = Solace.AutoLoadConfig,
 	})
 end
 
 function Solace.LoadAutoLoadSettings()
-	local data = loadSettingsFile("autoload")
+	local data = readJsonFile("autoload")
 	if not data then
 		return
 	end
@@ -1373,7 +1374,7 @@ function Solace.LoadAutoLoadSettings()
 	if
 		Solace.AutoLoadEnabled
 		and Solace.AutoLoadConfig ~= ""
-		and not safeReadFile(Solace.ConfigFolder .. "/" .. Solace.AutoLoadConfig .. ".json")
+		and not tryReadFile(Solace.ConfigFolder .. "/" .. Solace.AutoLoadConfig .. ".json")
 	then
 		Solace.AutoLoadConfig = ""
 		Solace.AutoLoadEnabled = false
@@ -1382,22 +1383,22 @@ function Solace.LoadAutoLoadSettings()
 end
 
 function Solace.SavePrivacySettings()
-	return saveSettingsFile("privacy", { Enabled = Solace.PrivacyEnabled })
+	return writeJsonFile("privacy", { Enabled = Solace.PrivacyEnabled })
 end
 
 function Solace.LoadPrivacySettings()
-	local data = loadSettingsFile("privacy")
+	local data = readJsonFile("privacy")
 	if data then
 		Solace.PrivacyEnabled = data.Enabled == true
 	end
 end
 
 function Solace.SaveUIScaleSettings()
-	return saveSettingsFile("uiscale", { Scale = Solace.UIScale })
+	return writeJsonFile("uiscale", { Scale = Solace.UIScale })
 end
 
 function Solace.LoadUIScaleSettings()
-	local data = loadSettingsFile("uiscale")
+	local data = readJsonFile("uiscale")
 	if data then
 		Solace.UIScale = math.clamp(tonumber(data.Scale) or 0.85, 0.75, 1.25)
 	end
@@ -1444,7 +1445,7 @@ function Solace.SaveConfig(name)
 		end
 	end
 
-	if not saveSettingsFile(name, configData) then
+	if not writeJsonFile(name, configData) then
 		return false, "Error saving configuration"
 	end
 	Solace.RefreshConfigList()
@@ -1456,7 +1457,7 @@ function Solace.LoadConfig(name)
 		return false, "Config name cannot be empty"
 	end
 
-	local configData = loadSettingsFile(name)
+	local configData = readJsonFile(name)
 	if not configData or type(configData.Elements) ~= "table" then
 		return false, "Configuration file not found or invalid"
 	end
@@ -1489,7 +1490,7 @@ function Solace.DeleteConfig(name)
 	if not name or name == "" then
 		return false, "Config name cannot be empty"
 	end
-	if not safeDeleteFile(Solace.ConfigFolder .. "/" .. name .. ".json") then
+	if not tryDeleteFile(Solace.ConfigFolder .. "/" .. name .. ".json") then
 		return false, "Error deleting configuration"
 	end
 	Solace.RefreshConfigList()
@@ -1498,7 +1499,7 @@ end
 
 function Solace.RefreshConfigList()
 	Solace.SavedConfigs = {}
-	for _, file in ipairs(safeListFiles(Solace.ConfigFolder)) do
+	for _, file in ipairs(tryListFiles(Solace.ConfigFolder)) do
 		local configName = string.match(file, "([^/\\]+)%.json$")
 		if configName and not SettingsFiles[configName] then
 			table.insert(Solace.SavedConfigs, configName)
@@ -1572,7 +1573,7 @@ function Solace.RepositionNotifications()
 				Position = targetPosition,
 			})
 
-			addTween(tween)
+			trackTween(tween)
 			tween:Play()
 		end
 	end
@@ -1599,11 +1600,11 @@ local function getInterfaceParent()
 	return LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer.PlayerGui
 end
 
-local function getKeyRequest()
+local function getHttpRequestFunction()
 	return request or http_request or (syn and syn.request) or (fluxus and fluxus.request)
 end
 
-local function keySha256(value)
+local function sha256(value)
 	local cryptLibrary = crypt or (syn and syn.crypt)
 	if cryptLibrary and cryptLibrary.hash then
 		local ok, result = pcall(cryptLibrary.hash, tostring(value), "sha256")
@@ -1730,8 +1731,8 @@ local function keySha256(value)
 	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x", table.unpack(words))
 end
 
-local function keyRequest(options)
-	local requestFunction = getKeyRequest()
+local function sendKeyRequest(options)
+	local requestFunction = getHttpRequestFunction()
 	if not requestFunction then
 		return nil, "This executor does not support HTTP requests."
 	end
@@ -1750,7 +1751,7 @@ local function keyRequest(options)
 	return { Status = response.StatusCode or response.status_code, Body = body, Data = decoded }, nil
 end
 
-local function getClientIdentifier()
+local function getDeviceId()
 	if gethwid then
 		local ok, hwid = pcall(gethwid)
 		if ok and hwid and hwid ~= "" then
@@ -1766,7 +1767,7 @@ local function getClientIdentifier()
 	return tostring(LocalPlayer.UserId)
 end
 
-local function copyLink(link)
+local function copyToClipboard(link)
 	if not setclipboard then
 		return false, link
 	end
@@ -1774,9 +1775,9 @@ local function copyLink(link)
 end
 
 local function createPlatoboostProvider(provider)
-	local serviceId = tostring(normalizeConfig(provider).ServiceId or "")
+	local serviceId = tostring(applyConfigAliases(provider).ServiceId or "")
 	local secret = tostring(provider.Secret or "")
-	local identifier = keySha256(tostring(provider.Identifier or LocalPlayer.UserId))
+	local identifier = sha256(tostring(provider.Identifier or LocalPlayer.UserId))
 	local host = provider.Host or "https://api.platoboost.app"
 	local cachedLink = nil
 	local cachedAt = 0
@@ -1789,13 +1790,13 @@ local function createPlatoboostProvider(provider)
 		return result
 	end
 	local function integrity(data, value)
-		return not secret or secret == "" or data == keySha256(value)
+		return not secret or secret == "" or data == sha256(value)
 	end
 	local function getLink()
 		if cachedLink and cachedAt + 600 > os.time() then
 			return true, cachedLink
 		end
-		local response, errorMessage = keyRequest({
+		local response, errorMessage = sendKeyRequest({
 			Url = host .. "/public/start",
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
@@ -1829,7 +1830,7 @@ local function createPlatoboostProvider(provider)
 			.. HttpService:UrlEncode(key)
 			.. "&nonce="
 			.. currentNonce
-		local response, errorMessage = keyRequest({ Url = url, Method = "GET" })
+		local response, errorMessage = sendKeyRequest({ Url = url, Method = "GET" })
 		busy = false
 		if not response then
 			return false, errorMessage
@@ -1843,7 +1844,7 @@ local function createPlatoboostProvider(provider)
 		end
 		if not data.valid and string.sub(key, 1, 4) == "KEY_" then
 			local redeemNonce = nonce()
-			local redeemResponse, redeemError = keyRequest({
+			local redeemResponse, redeemError = sendKeyRequest({
 				Url = host .. "/public/redeem/" .. serviceId,
 				Method = "POST",
 				Headers = { ["Content-Type"] = "application/json" },
@@ -1874,18 +1875,18 @@ local function createPlatoboostProvider(provider)
 			if not success then
 				return false
 			end
-			return copyLink(link)
+			return copyToClipboard(link)
 		end,
 	}
 end
 
 local function createPandaProvider(provider)
-	local serviceId = HttpService:UrlEncode(tostring(normalizeConfig(provider).ServiceId or ""))
-	local hwid = HttpService:UrlEncode(tostring(provider.Identifier or getClientIdentifier()))
+	local serviceId = HttpService:UrlEncode(tostring(applyConfigAliases(provider).ServiceId or ""))
+	local hwid = HttpService:UrlEncode(tostring(provider.Identifier or getDeviceId()))
 	local host = provider.Host or "https://pandadevelopment.net"
 	return {
 		Verify = function(key)
-			local response, errorMessage = keyRequest({
+			local response, errorMessage = sendKeyRequest({
 				Url = host
 					.. "/v2_validation?key="
 					.. HttpService:UrlEncode(key)
@@ -1908,7 +1909,7 @@ local function createPandaProvider(provider)
 			return false, data.reason or data.message or "Invalid key."
 		end,
 		Copy = function()
-			local response = keyRequest({
+			local response = sendKeyRequest({
 				Url = host .. "/getkey?service=" .. serviceId .. "&hwid=" .. hwid,
 				Method = "GET",
 			})
@@ -1916,7 +1917,7 @@ local function createPandaProvider(provider)
 			if not link then
 				return false
 			end
-			return copyLink(link)
+			return copyToClipboard(link)
 		end,
 	}
 end
@@ -1950,15 +1951,15 @@ local function createLuarmorProvider(provider)
 	}
 end
 
-local KeyProviderFactories = {
+local KeyProviderBuilders = {
 	platoboost = createPlatoboostProvider,
 	panda = createPandaProvider,
 	pandadevelopment = createPandaProvider,
 	luarmor = createLuarmorProvider,
 }
 
-local function resolveKeyProviders(keyConfig)
-	keyConfig = normalizeConfig(keyConfig)
+local function buildKeyProviders(keyConfig)
+	keyConfig = applyConfigAliases(keyConfig)
 	local entries = keyConfig.Providers or {}
 	if keyConfig.Provider then
 		entries = { keyConfig.Provider }
@@ -1971,8 +1972,8 @@ local function resolveKeyProviders(keyConfig)
 		if type(provider) == "table" then
 			local providerType = string.lower(tostring(provider.Type or ""))
 			local resolved = nil
-			if KeyProviderFactories[providerType] then
-				resolved = KeyProviderFactories[providerType](provider)
+			if KeyProviderBuilders[providerType] then
+				resolved = KeyProviderBuilders[providerType](provider)
 				resolved.Name = provider.Name or tostring(provider.Type)
 			elseif type(provider.Verify) == "function" then
 				resolved = {
@@ -1991,7 +1992,7 @@ local function resolveKeyProviders(keyConfig)
 	return providers
 end
 
-local SATVIB_IMAGE = "rbxassetid://4155801252"
+local SATURATION_MAP_IMAGE = "rbxassetid://4155801252"
 local CHECKER_IMAGE = "rbxassetid://14204231522"
 
 local function parseColor(value)
@@ -2016,7 +2017,7 @@ local function parseColor(value)
 	return nil
 end
 
-local function createSpringMotor(initialValue, onStep)
+local function createSpring(initialValue, onStep)
 	local motor = { Value = initialValue, Velocity = 0 }
 	local target = initialValue
 	local frequency = 4
@@ -2091,7 +2092,7 @@ local function createSpringMotor(initialValue, onStep)
 	return motor
 end
 
-local function createSelectorBar(parent, x, selected, zIndex)
+local function createSelectionBar(parent, x, selected, zIndex)
 	local bar = Solace.Instance("Frame", {
 		Parent = parent,
 		BackgroundColor3 = Solace.AccentColor,
@@ -2103,10 +2104,10 @@ local function createSelectorBar(parent, x, selected, zIndex)
 		ZIndex = zIndex,
 	})
 	Solace.Instance("UICorner", { Parent = bar, CornerRadius = UDim.new(0, 2) })
-	local sizeMotor = createSpringMotor(6, function(value)
+	local sizeMotor = createSpring(6, function(value)
 		bar.Size = UDim2.new(0, 4, 0, value)
 	end)
-	local transparencyMotor = createSpringMotor(1, function(value)
+	local transparencyMotor = createSpring(1, function(value)
 		bar.BackgroundTransparency = value
 	end)
 	local selectorBar = { Instance = bar }
@@ -2136,7 +2137,7 @@ local function playOpenAnimation(frame)
 		TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
 		{ Size = finalSize }
 	)
-	addTween(sizeTween)
+	trackTween(sizeTween)
 	sizeTween:Play()
 	sizeTween.Completed:Once(function()
 		frame.ClipsDescendants = clipsDescendants
@@ -2148,11 +2149,11 @@ function Solace.ValidateKeySystem(keyConfig)
 	if type(keyConfig) ~= "table" or keyConfig.Enabled == false then
 		return true
 	end
-	keyConfig = normalizeConfig(keyConfig)
-	local providers = resolveKeyProviders(keyConfig)
+	keyConfig = applyConfigAliases(keyConfig)
+	local providers = buildKeyProviders(keyConfig)
 	local savedFolder = keyConfig.Folder or Solace.ConfigFolder .. "/Keys"
-	safeEnsureFolder(Solace.ConfigFolder)
-	safeEnsureFolder(savedFolder)
+	ensureFolder(Solace.ConfigFolder)
+	ensureFolder(savedFolder)
 	local keyPath = savedFolder .. "/" .. tostring(LocalPlayer.UserId) .. ".key"
 	local selectedProvider = 1
 	local function activeProviders()
@@ -2200,13 +2201,13 @@ function Solace.ValidateKeySystem(keyConfig)
 		return false, "Invalid key."
 	end
 	if keyConfig.SaveKey then
-		local savedKey = safeReadFile(keyPath)
+		local savedKey = tryReadFile(keyPath)
 		if savedKey then
 			local valid = validate(savedKey)
 			if valid then
 				return true
 			end
-			safeDeleteFile(keyPath)
+			tryDeleteFile(keyPath)
 		end
 	end
 	local parent = getInterfaceParent()
@@ -2294,9 +2295,9 @@ function Solace.ValidateKeySystem(keyConfig)
 	Solace.Instance("UIGradient", {
 		Parent = inputAccentBar,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+			ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
 			ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-			ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+			ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
 		}),
 	})
 	Solace.Instance("ImageLabel", {
@@ -2374,7 +2375,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	if hasProviderChoice then
 		local function providerIcon(provider)
 			if type(provider.Icon) == "string" and string.find(provider.Icon, "%w$") then
-				return resolveIcon(provider.Icon)
+				return getIconImage(provider.Icon)
 			end
 			return nil
 		end
@@ -2519,8 +2520,9 @@ function Solace.ValidateKeySystem(keyConfig)
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 5,
 			})
-			rows[index] = { Button = row, Label = label, Bar = createSelectorBar(row, 0, index == selectedProvider, 5) }
-			addConnection(row.MouseButton1Click:Connect(function()
+			rows[index] =
+				{ Button = row, Label = label, Bar = createSelectionBar(row, 0, index == selectedProvider, 5) }
+			trackConnection(row.MouseButton1Click:Connect(function()
 				if validating then
 					return
 				end
@@ -2537,7 +2539,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			end))
 		end
 
-		addConnection(selector.MouseButton1Click:Connect(function()
+		trackConnection(selector.MouseButton1Click:Connect(function()
 			if validating then
 				return
 			end
@@ -2552,7 +2554,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	local keyDragConnections = {}
 	local function addKeyDragConnection(c)
 		table.insert(keyDragConnections, c)
-		return addConnection(c)
+		return trackConnection(c)
 	end
 	addKeyDragConnection(panel.InputBegan:Connect(function(input)
 		if
@@ -2592,7 +2594,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			isDraggingKey = false
 		end
 	end))
-	addConnection(getButton.MouseButton1Click:Connect(function()
+	trackConnection(getButton.MouseButton1Click:Connect(function()
 		local copied = false
 		for _, provider in ipairs(activeProviders()) do
 			if provider.Copy then
@@ -2600,14 +2602,14 @@ function Solace.ValidateKeySystem(keyConfig)
 				copied = ok and result == true
 			end
 			if not copied and provider.URL then
-				copied = copyLink(provider.URL)
+				copied = copyToClipboard(provider.URL)
 			end
 			if copied then
 				break
 			end
 		end
 		if not copied and keyConfig.URL then
-			copied = copyLink(keyConfig.URL)
+			copied = copyToClipboard(keyConfig.URL)
 		end
 		if copied then
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
@@ -2617,7 +2619,7 @@ function Solace.ValidateKeySystem(keyConfig)
 			status.Text = "No key link has been configured."
 		end
 	end))
-	addConnection(submit.MouseButton1Click:Connect(function()
+	trackConnection(submit.MouseButton1Click:Connect(function()
 		if validating then
 			return
 		end
@@ -2628,7 +2630,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		if valid then
 			accepted = true
 			if keyConfig.SaveKey then
-				safeWriteFile(keyPath, tostring(input.Text))
+				tryWriteFile(keyPath, tostring(input.Text))
 			end
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
 			status.Text = message or "Key validated."
@@ -2689,7 +2691,7 @@ function Solace.Notify(config)
 	local entryTween = TweenService:Create(Notification, entryTweenInfo, {
 		Position = targetPosition,
 	})
-	addTween(entryTween)
+	trackTween(entryTween)
 	entryTween:Play()
 
 	Solace.Instance("UICorner", {
@@ -2776,7 +2778,7 @@ function Solace.Notify(config)
 					Notification.Position.Y.Offset
 				),
 			})
-			addTween(exitTween)
+			trackTween(exitTween)
 			exitTween:Play()
 
 			Solace.RemoveNotification(notificationId)
@@ -2793,7 +2795,7 @@ function Solace.Notify(config)
 		local progressTween = TweenService:Create(ProgressFill, progressTweenInfo, {
 			Size = UDim2.new(1, 0, 1, 0),
 		})
-		addTween(progressTween)
+		trackTween(progressTween)
 		progressTween:Play()
 
 		task.delay(config.Duration, function()
@@ -2807,23 +2809,23 @@ function Solace.Destroy()
 		return
 	end
 	isDestroyed = true
-	getgenv()[interfaceName] = nil
+	getgenv()[runningFlagName] = nil
 	if getgenv().SolaceInstance == Solace then
 		getgenv().SolaceInstance = nil
 	end
 
 	Solace.SaveResizeSettings()
 	Solace.SaveUIScaleSettings()
-	for _, c in ipairs(activeConnections) do
+	for _, c in ipairs(trackedConnections) do
 		if c and c.Connected then
 			c:Disconnect()
 		end
 	end
-	for t in pairs(activeTweens) do
+	for t in pairs(trackedTweens) do
 		t:Cancel()
 	end
-	activeConnections = {}
-	table.clear(activeTweens)
+	trackedConnections = {}
+	table.clear(trackedTweens)
 
 	for _, notificationData in ipairs(Solace.ActiveNotifications) do
 		if notificationData.Holder and notificationData.Holder.Parent then
@@ -2834,6 +2836,7 @@ function Solace.Destroy()
 	Solace.ActiveNotifications = {}
 	Solace.SliderElements = {}
 	Solace.SaveableElements = {}
+	Solace.Options = {}
 	if Solace.UI and Solace.UI.Parent then
 		Solace.UI:Destroy()
 	end
@@ -2841,7 +2844,7 @@ function Solace.Destroy()
 end
 
 Solace.Create = LPH_NO_VIRTUALIZE(function(config)
-	config = normalizeConfig(config)
+	config = applyConfigAliases(config)
 	isDestroyed = false
 	Solace.Debug.StartTime = tick()
 
@@ -3000,7 +3003,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	local startSize = uiSize
 	local startPos = Vector2.zero
 
-	addConnection(ResizeHandle.InputBegan:Connect(function(input)
+	trackConnection(ResizeHandle.InputBegan:Connect(function(input)
 		if
 			not Main:GetAttribute("Opening")
 			and (
@@ -3012,7 +3015,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			startSize = Main.Size
 			startPos = Vector2.new(input.Position.X, input.Position.Y)
 			local inputEndConnection
-			inputEndConnection = addConnection(input.Changed:Connect(function()
+			inputEndConnection = trackConnection(input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
 					isResizing = false
 					Solace.SaveResizeSettings()
@@ -3024,7 +3027,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 	end))
 
-	addConnection(UserInputService.InputChanged:Connect(function(input)
+	trackConnection(UserInputService.InputChanged:Connect(function(input)
 		if
 			isResizing
 			and (
@@ -3049,7 +3052,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	end))
 
 	local function setupDragHandlers(frame)
-		addConnection(frame.InputBegan:Connect(function(input)
+		trackConnection(frame.InputBegan:Connect(function(input)
 			if
 				not Main:GetAttribute("Opening")
 				and (
@@ -3082,7 +3085,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 	setupDragHandlers(TopBar)
 
-	addConnection(UserInputService.InputChanged:Connect(function(input)
+	trackConnection(UserInputService.InputChanged:Connect(function(input)
 		if
 			isDraggingMain
 			and (
@@ -3100,7 +3103,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 	end))
 
-	addConnection(UserInputService.InputEnded:Connect(function(input)
+	trackConnection(UserInputService.InputEnded:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
@@ -3344,9 +3347,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 	Solace.Instance("UIGradient", {
 		Parent = SearchAccentBar,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+			ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
 			ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-			ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+			ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
 		}),
 	})
 
@@ -3379,7 +3382,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		ZIndex = 4,
 	})
 
-	local SolaceLib = {}
+	local Window = {}
 	local Tabs = {}
 	local CurrentTab = nil
 	local tabOrder = 0
@@ -3395,13 +3398,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		return (tab.Button.AbsolutePosition.Y - TabSelectorFrame.AbsolutePosition.Y) / MainUIScale.Scale
 	end
 
-	local SelectorSizeMotor = createSpringMotor(0, function(value)
+	local SelectorSizeMotor = createSpring(0, function(value)
 		TabSelector.Size = UDim2.new(0, 4, 0, value)
 	end)
 
 	local LastSelectorValue = 0
 	local LastSelectorTime = 0
-	local SelectorPosMotor = createSpringMotor(0, function(value)
+	local SelectorPosMotor = createSpring(0, function(value)
 		local tab = CurrentTab and Tabs[CurrentTab]
 		local x = 4
 		if tab then
@@ -3423,8 +3426,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		SelectorPosMotor.SetInstant(GetCurrentTabPos())
 	end
 
-	addConnection(TabHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(SnapSelector))
-	addConnection(MainUIScale:GetPropertyChangedSignal("Scale"):Connect(SnapSelector))
+	trackConnection(TabHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(SnapSelector))
+	trackConnection(MainUIScale:GetPropertyChangedSignal("Scale"):Connect(SnapSelector))
 
 	local function ApplyTabSearch(query)
 		if not CurrentTab or not Tabs[CurrentTab] then
@@ -3490,11 +3493,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 	end
 
-	addConnection(SearchTextBox:GetPropertyChangedSignal("Text"):Connect(function()
+	trackConnection(SearchTextBox:GetPropertyChangedSignal("Text"):Connect(function()
 		ApplyTabSearch(SearchTextBox.Text)
 	end))
 
-	addConnection(SearchTextBox.InputBegan:Connect(function(input)
+	trackConnection(SearchTextBox.InputBegan:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.Touch
 			or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -3515,7 +3518,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		BorderColor3 = Color3.fromRGB(55, 55, 55),
 	})
 
-	addConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	trackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if gameProcessed or UserInputService:GetFocusedTextBox() then
 			return
 		end
@@ -3546,8 +3549,8 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 	end
 
-	function SolaceLib.Tab(config)
-		config = normalizeConfig(config)
+	function Window.Tab(config)
+		config = applyConfigAliases(config)
 		tabOrder = tabOrder + 1
 		local tabIndex = tabOrder
 
@@ -3607,7 +3610,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 		local TabIcon
 		if config.Icon then
-			local resolvedIcon = resolveIcon(config.Icon)
+			local resolvedIcon = getIconImage(config.Icon)
 			if resolvedIcon then
 				TabIcon = Solace.Instance("ImageLabel", {
 					Parent = TabBtn,
@@ -3728,7 +3731,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Position = UDim2.new(0, 12, 0, 8 - slideDirection * slideTravel),
 				})
 				oldTab.SlideTween = outTween
-				addTween(outTween)
+				trackTween(outTween)
 				outTween:Play()
 				outTween.Completed:Once(function(state)
 					if state == Enum.PlaybackState.Completed and CurrentTab ~= oldIndex then
@@ -3764,7 +3767,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						ImageColor3 = Color3.fromRGB(180, 180, 180),
 						ImageTransparency = 0.35,
 					})
-					addTween(tween)
+					trackTween(tween)
 					tween:Play()
 				end
 			end
@@ -3788,7 +3791,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				if Tabs[tabIndex] then
 					Tabs[tabIndex].SlideTween = inTween
 				end
-				addTween(inTween)
+				trackTween(inTween)
 				inTween:Play()
 			end
 
@@ -3834,7 +3837,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				TabScrollPositions[tabIndex] = Vector2.zero
 			end
 
-			scrollConnection = addConnection(Container:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			scrollConnection = trackConnection(Container:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 				SaveScrollPosition(tabIndex, Container)
 			end))
 
@@ -3842,9 +3845,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			ApplyTabSearch(SearchTextBox.Text)
 		end
 
-		addConnection(TabBtn.MouseButton1Click:Connect(SelectTab))
+		trackConnection(TabBtn.MouseButton1Click:Connect(SelectTab))
 
-		addConnection(TabBtn.MouseEnter:Connect(function()
+		trackConnection(TabBtn.MouseEnter:Connect(function()
 			if CurrentTab ~= tabIndex then
 				if hoverTween then
 					hoverTween:Cancel()
@@ -3854,12 +3857,12 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundColor3 = Solace.TabSelectedColor,
 					BackgroundTransparency = 0.82,
 				})
-				addTween(hoverTween)
+				trackTween(hoverTween)
 				hoverTween:Play()
 			end
 		end))
 
-		addConnection(TabBtn.MouseLeave:Connect(function()
+		trackConnection(TabBtn.MouseLeave:Connect(function()
 			if CurrentTab ~= tabIndex then
 				if hoverTween then
 					hoverTween:Cancel()
@@ -3869,7 +3872,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					BackgroundColor3 = Solace.FrameColor,
 					BackgroundTransparency = 1,
 				})
-				addTween(hoverTween)
+				trackTween(hoverTween)
 				hoverTween:Play()
 			end
 		end))
@@ -3893,21 +3896,21 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			DefaultTab = tabIndex
 		end
 
-		local TabElements = {}
+		local tabMethods = {}
 
-		local function getTargetContainer()
+		local function getElementContainer()
 			return Tabs[tabIndex].Container, Tabs[tabIndex].ContainerListLayout
 		end
 
-		local function updateElementOrder()
+		local function nextElementOrder()
 			Tabs[tabIndex].ElementOrder = Tabs[tabIndex].ElementOrder + 1
 			return Tabs[tabIndex].ElementOrder
 		end
 
-		function TabElements.Button(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Button(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -3972,7 +3975,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local IconImage = nil
 			if Icon ~= "" then
-				local iconAsset = resolveIcon(Icon)
+				local iconAsset = getIconImage(Icon)
 				if iconAsset then
 					IconImage = Solace.Instance("ImageLabel", {
 						Parent = BtnFrame,
@@ -4018,9 +4021,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Solace.Instance("UIGradient", {
 					Parent = CollapseGradientLine,
 					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+						ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
 						ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-						ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+						ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
 					}),
 				})
 
@@ -4063,7 +4066,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end)
 			end
 
-			addConnection(Btn.MouseEnter:Connect(function()
+			trackConnection(Btn.MouseEnter:Connect(function()
 				local tween = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4071,11 +4074,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						BackgroundTransparency = 0.48,
 					}
 				)
-				addTween(tween)
+				trackTween(tween)
 				tween:Play()
 			end))
 
-			addConnection(Btn.MouseLeave:Connect(function()
+			trackConnection(Btn.MouseLeave:Connect(function()
 				local tween = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4083,11 +4086,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						BackgroundTransparency = Solace.FrameTransparency,
 					}
 				)
-				addTween(tween)
+				trackTween(tween)
 				tween:Play()
 			end))
 
-			addConnection(Btn.MouseButton1Down:Connect(function()
+			trackConnection(Btn.MouseButton1Down:Connect(function()
 				local tween1 = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4095,11 +4098,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						BackgroundTransparency = 0.28,
 					}
 				)
-				addTween(tween1)
+				trackTween(tween1)
 				tween1:Play()
 			end))
 
-			addConnection(Btn.MouseButton1Up:Connect(function()
+			trackConnection(Btn.MouseButton1Up:Connect(function()
 				local tween1 = TweenService:Create(
 					BtnFrame,
 					TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -4107,7 +4110,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						BackgroundTransparency = 0.48,
 					}
 				)
-				addTween(tween1)
+				trackTween(tween1)
 				tween1:Play()
 			end))
 
@@ -4126,7 +4129,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						Rotation = IsCollapsed and 0 or 90,
 					}
 				)
-				addTween(tween)
+				trackTween(tween)
 				tween:Play()
 
 				if CollapseGradientLine then
@@ -4140,7 +4143,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 								Size = UDim2.new(1, -10, 0, 2),
 							}
 						)
-						addTween(gradientTween)
+						trackTween(gradientTween)
 						gradientTween:Play()
 					else
 						local gradientTween = TweenService:Create(
@@ -4150,7 +4153,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 								Size = UDim2.new(0, 0, 0, 2),
 							}
 						)
-						addTween(gradientTween)
+						trackTween(gradientTween)
 						gradientTween:Play()
 						gradientTween.Completed:Once(function()
 							CollapseGradientLine.Visible = false
@@ -4190,7 +4193,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 									),
 								}
 							)
-							addTween(closeTween)
+							trackTween(closeTween)
 							closeTween:Play()
 
 							closeTween.Completed:Once(function()
@@ -4226,7 +4229,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 									),
 								}
 							)
-							addTween(openTween)
+							trackTween(openTween)
 							openTween:Play()
 						end
 					end
@@ -4237,7 +4240,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end)
 			end
 
-			addConnection(Btn.MouseButton1Click:Connect(function()
+			trackConnection(Btn.MouseButton1Click:Connect(function()
 				if CollapseEnable then
 					toggleCollapseElements()
 				end
@@ -4256,13 +4259,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			return createHandle(BtnFrame, "Button", config, {})
+			return createElementObject(BtnFrame, "Button", config, {})
 		end
 
-		function TabElements.Toggle(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Toggle(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -4376,11 +4379,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					local strokeTween = TweenService:Create(stroke, tweenInfo, {
 						Thickness = enabled and 0 or 1,
 					})
-					addTween(strokeTween)
+					trackTween(strokeTween)
 					strokeTween:Play()
 				end
-				addTween(railTween)
-				addTween(knobTween)
+				trackTween(railTween)
+				trackTween(knobTween)
 				railTween:Play()
 				knobTween:Play()
 			end
@@ -4399,7 +4402,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Solace.SafeCallback(config.Callback, State)
 			end)
 
-			bindPress({ ToggleRail, ToggleKnob, Toggle }, function()
+			onTap({ ToggleRail, ToggleKnob, Toggle }, function()
 				if isToggling then
 					return
 				end
@@ -4415,7 +4418,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "Toggle",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = Toggle,
 			}
 
@@ -4428,16 +4431,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				SetValue = SetValue,
 			})
 
-			return createHandle(Toggle, "Toggle", config, {
+			return createElementObject(Toggle, "Toggle", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
 		end
 
-		function TabElements.Checkbox(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Checkbox(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -4548,11 +4551,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					local strokeTween = TweenService:Create(stroke, tweenInfo, {
 						Thickness = checked and 0 or 1,
 					})
-					addTween(strokeTween)
+					trackTween(strokeTween)
 					strokeTween:Play()
 				end
-				addTween(boxTween)
-				addTween(iconTween)
+				trackTween(boxTween)
+				trackTween(iconTween)
 				boxTween:Play()
 				iconTween:Play()
 			end
@@ -4571,7 +4574,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Solace.SafeCallback(config.Callback, State)
 			end)
 
-			bindPress({ CheckboxBox, CheckIcon, Checkbox }, function()
+			onTap({ CheckboxBox, CheckIcon, Checkbox }, function()
 				if isChecking then
 					return
 				end
@@ -4587,7 +4590,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "Checkbox",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = Checkbox,
 			}
 
@@ -4600,16 +4603,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				SetValue = SetValue,
 			})
 
-			return createHandle(Checkbox, "Checkbox", config, {
+			return createElementObject(Checkbox, "Checkbox", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
 		end
 
-		function TabElements.Dropdown(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Dropdown(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -4735,7 +4738,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 0),
 				ZIndex = 2,
-				LayoutOrder = updateElementOrder(),
+				LayoutOrder = nextElementOrder(),
 				ClipsDescendants = true,
 				Visible = false,
 				Name = "DropFrame",
@@ -4796,7 +4799,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			end
 			table.insert(Tabs[tabIndex].DropdownClosers, ForceClose)
 
-			addConnection(OptionsHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			trackConnection(OptionsHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 				if IsOpen and OptionsHolder then
 					DropdownScrollPositions[dropdownId] = OptionsHolder.CanvasPosition
 				end
@@ -4829,28 +4832,28 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					local tween1 = TweenService:Create(DropFrame, tween, {
 						Size = UDim2.new(1, 0, 0, finalHeight),
 					})
-					addTween(tween1)
+					trackTween(tween1)
 					tween1:Play()
 
 					if #Options > 0 then
 						local tween2 = TweenService:Create(Arrow, tween, {
 							Rotation = 90,
 						})
-						addTween(tween2)
+						trackTween(tween2)
 						tween2:Play()
 					end
 				else
 					local tween1 = TweenService:Create(DropFrame, tween, {
 						Size = UDim2.new(1, 0, 0, 0),
 					})
-					addTween(tween1)
+					trackTween(tween1)
 					tween1:Play()
 
 					if #Options > 0 then
 						local tween2 = TweenService:Create(Arrow, tween, {
 							Rotation = 0,
 						})
-						addTween(tween2)
+						trackTween(tween2)
 						tween2:Play()
 					end
 
@@ -4884,7 +4887,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				local tween = TweenService:Create(Selected, tweenInfo, {
 					TextTransparency = 0,
 				})
-				addTween(tween)
+				trackTween(tween)
 				tween:Play()
 			end
 
@@ -4901,7 +4904,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 					{ TextColor3 = selected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140) }
 				)
-				addTween(colorTween)
+				trackTween(colorTween)
 				colorTween:Play()
 			end
 
@@ -4947,7 +4950,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 							BackgroundTransparency = 1,
 							TextTransparency = 0,
 						})
-						addTween(tween)
+						trackTween(tween)
 						tween:Play()
 
 						Solace.Instance("UICorner", {
@@ -4955,7 +4958,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 							CornerRadius = UDim.new(0, 8),
 						})
 
-						local optionBar = createSelectorBar(OptBtn, 0, isSelected, 4)
+						local optionBar = createSelectionBar(OptBtn, 0, isSelected, 4)
 						optionItems[opt] = { Button = OptBtn, Bar = optionBar }
 
 						local textAnimTween = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -4963,10 +4966,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						local textTween = TweenService:Create(OptBtn, textAnimTween, {
 							TextColor3 = isSelected and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(140, 140, 140),
 						})
-						addTween(textTween)
+						trackTween(textTween)
 						textTween:Play()
 
-						addConnection(OptBtn.MouseButton1Click:Connect(function()
+						trackConnection(OptBtn.MouseButton1Click:Connect(function()
 							if IsMulti then
 								local index = table.find(SelectedValues, opt)
 								if index then
@@ -4996,7 +4999,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				FireCallback()
 			end
 
-			addConnection(DropdownButton.MouseButton1Click:Connect(function()
+			trackConnection(DropdownButton.MouseButton1Click:Connect(function()
 				IsOpen = not IsOpen
 				PopulateOptions()
 			end))
@@ -5054,7 +5057,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "Dropdown",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = Dropdown,
 			}
 
@@ -5067,7 +5070,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				SetValue = SetValue,
 			})
 
-			return createHandle(Dropdown, "Dropdown", config, {
+			return createElementObject(Dropdown, "Dropdown", config, {
 				SetOptions = SetOptions,
 				SetValue = SetValue,
 				GetValue = GetValue,
@@ -5082,10 +5085,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 		end
 
-		function TabElements.Slider(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Slider(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = hasDescription and 54 or 46
 
@@ -5301,7 +5304,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				ApplyValue(value, value ~= Slider:GetAttribute("Value"))
 			end
 
-			addConnection(SliderButton.InputBegan:Connect(function(input)
+			trackConnection(SliderButton.InputBegan:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -5334,19 +5337,19 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end))
 
-			addConnection(SliderButton.MouseEnter:Connect(function()
+			trackConnection(SliderButton.MouseEnter:Connect(function()
 				if not Solace.CurrentActiveSlider then
 					SliderKnob.Size = UDim2.new(0, 7, 0, 18)
 				end
 			end))
 
-			addConnection(SliderButton.MouseLeave:Connect(function()
+			trackConnection(SliderButton.MouseLeave:Connect(function()
 				if not Solace.CurrentActiveSlider then
 					SliderKnob.Size = UDim2.new(0, 5, 0, 14)
 				end
 			end))
 
-			addConnection(UserInputService.InputChanged:Connect(function(input)
+			trackConnection(UserInputService.InputChanged:Connect(function(input)
 				if not isDraggingSlider or not activeSliderInput then
 					return
 				end
@@ -5359,7 +5362,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end))
 
-			addConnection(UserInputService.InputEnded:Connect(function(input)
+			trackConnection(UserInputService.InputEnded:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -5407,7 +5410,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "Slider",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = Slider,
 			}
 
@@ -5420,7 +5423,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				SetValue = SetValue,
 			})
 
-			return createHandle(Slider, "Slider", config, {
+			return createElementObject(Slider, "Slider", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 				SetMin = function(min)
@@ -5443,10 +5446,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 		end
 
-		function TabElements.Input(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Input(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -5529,14 +5532,14 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.Instance("UIGradient", {
 				Parent = InputAccentBar,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+					ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
 					ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-					ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+					ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
 				}),
 			})
 
 			if hasIcon then
-				local resolvedIcon = resolveIcon(config.Icon)
+				local resolvedIcon = getIconImage(config.Icon)
 				if resolvedIcon then
 					Solace.Instance("ImageLabel", {
 						Parent = TextBoxFrame,
@@ -5627,7 +5630,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end)
 			end
 
-			addConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
+			trackConnection(TextBox:GetPropertyChangedSignal("Text"):Connect(function()
 				local before = TextBox.Text
 				CheckTextBounds()
 				if not Finished and TextBox.Text == before then
@@ -5635,13 +5638,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end))
 
-			addConnection(TextBox.FocusLost:Connect(function(enterPressed)
+			trackConnection(TextBox.FocusLost:Connect(function(enterPressed)
 				if Finished and enterPressed then
 					UpdateInput()
 				end
 			end))
 
-			addConnection(TextBox.InputBegan:Connect(function(input)
+			trackConnection(TextBox.InputBegan:Connect(function(input)
 				if
 					input.UserInputType == Enum.UserInputType.Touch
 					or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -5677,7 +5680,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "Input",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = Input,
 			}
 
@@ -5691,16 +5694,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				IsAutoLoadInput = config.IsAutoLoadInput,
 			})
 
-			return createHandle(Input, "Input", config, {
+			return createElementObject(Input, "Input", config, {
 				SetValue = SetValue,
 				GetValue = GetInputValue,
 			})
 		end
 
-		function TabElements.Keybind(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Keybind(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -5852,9 +5855,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.Instance("UIGradient", {
 				Parent = KeyAccentBar,
 				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+					ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
 					ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-					ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+					ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
 				}),
 			})
 
@@ -5938,33 +5941,33 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 						end
 					end
 				end)
-				addConnection(ListeningConnection)
+				trackConnection(ListeningConnection)
 			end
 
-			addConnection(KeyButton.MouseButton1Click:Connect(function()
+			trackConnection(KeyButton.MouseButton1Click:Connect(function()
 				StartListening()
 			end))
 
-			addConnection(KeyButton.MouseEnter:Connect(function()
+			trackConnection(KeyButton.MouseEnter:Connect(function()
 				if not IsListening then
 					local tween = TweenService:Create(
 						KeyPill,
 						TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 						{ BackgroundTransparency = 0.4 }
 					)
-					addTween(tween)
+					trackTween(tween)
 					tween:Play()
 				end
 			end))
 
-			addConnection(KeyButton.MouseLeave:Connect(function()
+			trackConnection(KeyButton.MouseLeave:Connect(function()
 				if not IsListening then
 					local tween = TweenService:Create(
 						KeyPill,
 						TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 						{ BackgroundTransparency = 0.55 }
 					)
-					addTween(tween)
+					trackTween(tween)
 					tween:Play()
 				end
 			end))
@@ -5984,7 +5987,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end
 
-			addConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+			trackConnection(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 				if IsListening or gameProcessed then
 					return
 				end
@@ -6007,7 +6010,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end))
 
-			addConnection(UserInputService.InputEnded:Connect(function(input)
+			trackConnection(UserInputService.InputEnded:Connect(function(input)
 				if not HoldMode or not IsHolding then
 					return
 				end
@@ -6036,7 +6039,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "Keybind",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = KeybindFrame,
 			}
 
@@ -6049,7 +6052,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				SetValue = SetValue,
 			})
 
-			return createHandle(KeybindFrame, "Keybind", config, {
+			return createElementObject(KeybindFrame, "Keybind", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 				SetKey = SetValue,
@@ -6057,10 +6060,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 		end
 
-		function TabElements.ColorPicker(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.ColorPicker(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -6184,7 +6187,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 				local function track(connection)
 					table.insert(dialogConnections, connection)
-					return addConnection(connection)
+					return trackConnection(connection)
 				end
 
 				local padding = 14
@@ -6269,7 +6272,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Parent = Content,
 					Position = UDim2.new(0, 0, 0, top),
 					Size = UDim2.fromOffset(mapSize.X, mapSize.Y),
-					Image = SATVIB_IMAGE,
+					Image = SATURATION_MAP_IMAGE,
 					BorderSizePixel = 0,
 					ZIndex = 203,
 				})
@@ -6395,9 +6398,9 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					Solace.Instance("UIGradient", {
 						Parent = accent,
 						Color = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, accentShade(Solace.AccentColor)),
+							ColorSequenceKeypoint.new(0, darkenColor(Solace.AccentColor)),
 							ColorSequenceKeypoint.new(0.5, Solace.AccentColor),
-							ColorSequenceKeypoint.new(1, accentShade(Solace.AccentColor)),
+							ColorSequenceKeypoint.new(1, darkenColor(Solace.AccentColor)),
 						}),
 					})
 					Solace.Instance("TextLabel", {
@@ -6605,7 +6608,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				playOpenAnimation(Dialog)
 			end
 
-			addConnection(Swatch.MouseButton1Click:Connect(OpenDialog))
+			trackConnection(Swatch.MouseButton1Click:Connect(OpenDialog))
 
 			local function SetValue(value, transparency)
 				local color = parseColor(value)
@@ -6630,7 +6633,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local element = {
 				Type = "ColorPicker",
 				Name = config.Name,
-				Id = resolveElementId(config),
+				Id = getElementId(config),
 				Instance = PickerFrame,
 			}
 
@@ -6645,18 +6648,18 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				SetValue = SetValue,
 			})
 
-			return createHandle(PickerFrame, "ColorPicker", config, {
+			return createElementObject(PickerFrame, "ColorPicker", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
 		end
 
-		TabElements.Colorpicker = TabElements.ColorPicker
+		tabMethods.Colorpicker = tabMethods.ColorPicker
 
-		function TabElements.Label(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Label(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 
 			local LabelFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
@@ -6676,7 +6679,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			local iconOffset = 0
 			if config.Icon then
-				local resolvedIcon = resolveIcon(config.Icon)
+				local resolvedIcon = getIconImage(config.Icon)
 				if resolvedIcon then
 					Solace.Instance("ImageLabel", {
 						Parent = LabelFrame,
@@ -6723,7 +6726,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				return LabelText.Text
 			end
 
-			return createHandle(LabelFrame, "Label", config, {
+			return createElementObject(LabelFrame, "Label", config, {
 				SetValue = SetText,
 				GetValue = GetText,
 				SetText = SetText,
@@ -6731,10 +6734,10 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 		end
 
-		function TabElements.Section(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Section(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 
 			local Section = Solace.Instance("Frame", {
 				Parent = targetContainer,
@@ -6751,7 +6754,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			local iconOffset = 0
 			local SectionIcon = nil
 			if config.Icon then
-				local resolvedIcon = resolveIcon(config.Icon)
+				local resolvedIcon = getIconImage(config.Icon)
 				if resolvedIcon then
 					local useGradient = config.IconGradient and config.IconGradient.Enabled
 					SectionIcon = Solace.Instance("ImageLabel", {
@@ -6807,13 +6810,13 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			return createHandle(Section, "Section", config, {})
+			return createElementObject(Section, "Section", config, {})
 		end
 
-		function TabElements.Paragraph(config)
-			config = normalizeConfig(config)
-			local targetContainer = getTargetContainer()
-			local currentElementOrder = updateElementOrder()
+		function tabMethods.Paragraph(config)
+			config = applyConfigAliases(config)
+			local targetContainer = getElementContainer()
+			local currentElementOrder = nextElementOrder()
 			local formatText = config.FormatText or false
 
 			local function ProcessLineBreaks(text)
@@ -6901,7 +6904,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			return createHandle(ParagraphFrame, "Paragraph", config, {
+			return createElementObject(ParagraphFrame, "Paragraph", config, {
 				SetName = SetTitle,
 				SetDescription = SetContent,
 				SetTitle = SetTitle,
@@ -6910,7 +6913,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end
 
 		if config.Name and string.lower(config.Name) == "settings" then
-			TabElements.Section({
+			tabMethods.Section({
 				Name = "Configuration",
 			})
 
@@ -6918,7 +6921,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				return name ~= nil and name ~= "" and table.find(Solace.SavedConfigs, name) ~= nil
 			end
 
-			local configNameInput = TabElements.Input({
+			local configNameInput = tabMethods.Input({
 				Name = "Config Name",
 				Placeholder = "Enter Name",
 				Default = Solace.CurrentConfig,
@@ -6930,7 +6933,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			Solace.RefreshConfigList()
 
 			local autoLoadButton
-			local configListDropdown = TabElements.Dropdown({
+			local configListDropdown = tabMethods.Dropdown({
 				Name = "Saved Configs",
 				Options = Solace.SavedConfigs,
 				Default = Solace.SavedConfigs[1] or "",
@@ -6950,7 +6953,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end
 			end
 
-			TabElements.Button({
+			tabMethods.Button({
 				Name = "Save New Config",
 				Callback = function()
 					if hasConfig(Solace.CurrentConfig) then
@@ -6961,7 +6964,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end,
 			})
 
-			TabElements.Button({
+			tabMethods.Button({
 				Name = "Load Config",
 				Callback = function()
 					local success, result = Solace.LoadConfig(Solace.CurrentConfig)
@@ -6971,7 +6974,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end,
 			})
 
-			TabElements.Button({
+			tabMethods.Button({
 				Name = "Overwrite Config",
 				Callback = function()
 					if not hasConfig(Solace.CurrentConfig) then
@@ -6982,7 +6985,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end,
 			})
 
-			TabElements.Button({
+			tabMethods.Button({
 				Name = "Delete Config",
 				Callback = function()
 					local deletedConfigName = Solace.CurrentConfig
@@ -7017,7 +7020,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				Solace.SaveAutoLoadSettings()
 			end
 
-			autoLoadButton = TabElements.Button({
+			autoLoadButton = tabMethods.Button({
 				Name = "Startup Config: " .. (Solace.AutoLoadConfig ~= "" and Solace.AutoLoadConfig or "None"),
 				Callback = function()
 					if not hasConfig(Solace.CurrentConfig) then
@@ -7031,7 +7034,7 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end,
 			})
 
-			TabElements.Toggle({
+			tabMethods.Toggle({
 				Name = "Hide Identity",
 				Default = Solace.PrivacyEnabled,
 				Callback = function(state)
@@ -7041,11 +7044,11 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 				end,
 			})
 
-			TabElements.Section({
+			tabMethods.Section({
 				Name = "Interface",
 			})
 
-			TabElements.Slider({
+			tabMethods.Slider({
 				Name = "UI Scale",
 				Min = 75,
 				Max = 125,
@@ -7058,16 +7061,16 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 					local scaleTween = TweenService:Create(MainUIScale, scaleTweenInfo, {
 						Scale = Solace.UIScale,
 					})
-					addTween(scaleTween)
+					trackTween(scaleTween)
 					scaleTween:Play()
 					Solace.SaveUIScaleSettings()
 				end,
 			})
 
-			TabElements.Button({
+			tabMethods.Button({
 				Name = "Unload UI",
 				Callback = function()
-					SolaceLib.Destroy()
+					Window.Destroy()
 				end,
 			})
 
@@ -7079,11 +7082,65 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 			})
 		end
 
-		for name, fn in pairs(TabElements) do
-			TabElements[name] = selfless(TabElements, fn)
+		local addMethodNames = {
+			Button = "AddButton",
+			Toggle = "AddToggle",
+			Checkbox = "AddCheckbox",
+			Dropdown = "AddDropdown",
+			Slider = "AddSlider",
+			Input = "AddInput",
+			Keybind = "AddKeybind",
+			ColorPicker = "AddColorPicker",
+			Label = "AddLabel",
+			Section = "AddSection",
+			Paragraph = "AddParagraph",
+		}
+
+		for elementName, methodName in pairs(addMethodNames) do
+			local createElement = tabMethods[elementName]
+			tabMethods[methodName] = function(id, options)
+				if type(id) == "table" then
+					options = id
+					id = nil
+				end
+				options = table.clone(options or {})
+				options.Name = options.Name or options.Title
+				options.Id = options.Id or id
+
+				local changeListeners = {}
+				local userCallback = options.Callback
+				options.Callback = function(...)
+					if userCallback then
+						userCallback(...)
+					end
+					for _, listener in ipairs(changeListeners) do
+						Solace.SafeCallback(listener, ...)
+					end
+				end
+
+				local element = createElement(options)
+				if element then
+					element.OnChanged = function(first, listener)
+						if first ~= element then
+							listener = first
+						end
+						if type(listener) == "function" then
+							table.insert(changeListeners, listener)
+						end
+					end
+					if options.Id then
+						Solace.Options[tostring(options.Id)] = element
+					end
+				end
+				return element
+			end
 		end
 
-		return TabElements
+		for name, fn in pairs(tabMethods) do
+			tabMethods[name] = allowColonCall(tabMethods, fn)
+		end
+
+		return tabMethods
 	end
 
 	local function SelectDefaultTab()
@@ -7130,20 +7187,32 @@ Solace.Create = LPH_NO_VIRTUALIZE(function(config)
 		end)
 	end
 
-	function SolaceLib.Destroy()
+	function Window.Destroy()
 		Solace.Destroy()
 	end
 
-	for name, fn in pairs(SolaceLib) do
-		SolaceLib[name] = selfless(SolaceLib, fn)
+	function Window.AddTab(options)
+		options = table.clone(options or {})
+		options.Name = options.Name or options.Title
+		return Window.Tab(options)
 	end
 
-	return SolaceLib
+	function Window.Notify(options)
+		return Solace.Notify(options)
+	end
+
+	for name, fn in pairs(Window) do
+		Window[name] = allowColonCall(Window, fn)
+	end
+
+	return Window
 end)
+
+Solace.CreateWindow = Solace.Create
 
 for name, fn in pairs(Solace) do
 	if type(fn) == "function" then
-		Solace[name] = selfless(Solace, fn)
+		Solace[name] = allowColonCall(Solace, fn)
 	end
 end
 

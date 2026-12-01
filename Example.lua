@@ -9,7 +9,7 @@ Solace.Debug = {
 	Users = { 7076822081 },
 }
 
-local UI = Solace.Create({
+local Window = Solace:CreateWindow({
 	Title = "Solace",
 	Subtitle = "Solace",
 	TabWidth = 185,
@@ -67,32 +67,33 @@ local UI = Solace.Create({
 	},
 })
 
-local SettingsTab = UI.Tab({
-	Name = "Settings",
+local SettingsTab = Window:AddTab({
+	Title = "Settings",
 	Icon = "",
-	Default = false,
 })
 
-local OneTab = UI.Tab({
-	Name = "Tab 1",
+local MainTab = Window:AddTab({
+	Title = "Tab 1",
 	Icon = "",
 	Default = true,
 })
 
-OneTab.Section({
-	Name = "Section",
+MainTab:AddSection({
+	Title = "Section",
 	Icon = "",
 })
 
-OneTab.Toggle({
-	Name = "Toggle",
+local Toggle = MainTab:AddToggle("Toggle", {
+	Title = "Toggle",
 	Description = "",
 	Default = false,
 	Callback = function(state) end,
 })
 
-OneTab.Slider({
-	Name = "Slider",
+Toggle:OnChanged(function(state) end)
+
+MainTab:AddSlider("Slider", {
+	Title = "Slider",
 	Description = "",
 	Min = 0,
 	Max = 300,
@@ -102,8 +103,8 @@ OneTab.Slider({
 	Callback = function(value) end,
 })
 
-OneTab.Dropdown({
-	Name = "Dropdown",
+MainTab:AddDropdown("Dropdown", {
+	Title = "Dropdown",
 	Description = "",
 	Options = { "Option A", "Option B", "Option C" },
 	Multi = false,
@@ -111,14 +112,14 @@ OneTab.Dropdown({
 	Callback = function(selectedOption) end,
 })
 
-OneTab.Button({
-	Name = "Button",
+MainTab:AddButton({
+	Title = "Button",
 	Description = "",
 	Callback = function() end,
 })
 
-OneTab.Button({
-	Name = "Button 2",
+MainTab:AddButton({
+	Title = "Button 2",
 	Description = "",
 	CollapseEnable = true,
 	CollapseCount = 2,
@@ -126,8 +127,8 @@ OneTab.Button({
 	Callback = function() end,
 })
 
-OneTab.Input({
-	Name = "Input",
+MainTab:AddInput("Input", {
+	Title = "Input",
 	Description = "",
 	Numeric = false,
 	Placeholder = "Type here",
@@ -138,40 +139,40 @@ OneTab.Input({
 	Callback = function(text) end,
 })
 
-OneTab.Checkbox({
-	Name = "Checkbox",
+MainTab:AddCheckbox("Checkbox", {
+	Title = "Checkbox",
 	Description = "",
 	Default = false,
 	Callback = function(state) end,
 })
 
-OneTab.Keybind({
-	Name = "Keybind",
+MainTab:AddKeybind("Keybind", {
+	Title = "Keybind",
 	Description = "",
 	Default = "E",
 	Hold = false,
 	Callback = function(key) end,
 })
 
-OneTab.ColorPicker({
-	Name = "Color Picker",
+MainTab:AddColorPicker("ColorPicker", {
+	Title = "Color Picker",
 	Description = "",
 	Default = Color3.fromRGB(0, 120, 212),
 	Transparency = 0,
 	Callback = function(color, transparency) end,
 })
 
-OneTab.Label({
-	Name = "Label",
+MainTab:AddLabel({
+	Title = "Label",
 })
 
-OneTab.Paragraph({
+MainTab:AddParagraph({
 	Title = "Paragraph",
 	Content = "Content.",
 	FormatText = true,
 })
 
-Solace:Notify({
+Window:Notify({
 	Title = "Title",
 	Content = "Content",
 	Duration = 5,
