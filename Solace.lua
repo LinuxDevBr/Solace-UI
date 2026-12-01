@@ -1,4 +1,5 @@
-for _, previousSolace in ipairs({ getgenv().Solace, getgenv().SolaceInstance }) do
+for _, globalName in ipairs({ "Solace", "SolaceInstance" }) do
+	local previousSolace = getgenv()[globalName]
 	if type(previousSolace) == "table" and type(previousSolace.Destroy) == "function" then
 		pcall(previousSolace.Destroy)
 	end
