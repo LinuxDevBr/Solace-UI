@@ -21,13 +21,13 @@ local GuiService = clone(game:GetService("GuiService"))
 
 local LocalPlayer = Players.LocalPlayer
 
-local readfile = readfile or getgenv().readfile
-local writefile = writefile or getgenv().writefile
-local isfolder = isfolder or getgenv().isfolder
-local makefolder = makefolder or getgenv().makefolder
-local delfile = delfile or getgenv().delfile
-local listfiles = listfiles or getgenv().listfiles
-local getcustomasset = getcustomasset or getsynasset or getgenv().getcustomasset
+local readfile = readfile
+local writefile = writefile
+local isfolder = isfolder
+local makefolder = makefolder
+local delfile = delfile
+local listfiles = listfiles
+local getcustomasset = getcustomasset or getsynasset
 
 local function ensureFolder(folder)
 	if not isfolder then
@@ -39,14 +39,14 @@ local function ensureFolder(folder)
 	end
 end
 
-local function tryWriteFile(path, data)
+local function writeFile(path, data)
 	if not writefile then
 		return false
 	end
 	return (pcall(writefile, path, data))
 end
 
-local function tryReadFile(path)
+local function readFile(path)
 	if not readfile then
 		return nil
 	end
@@ -57,14 +57,14 @@ local function tryReadFile(path)
 	return nil
 end
 
-local function tryDeleteFile(path)
+local function deleteFile(path)
 	if not delfile then
 		return false
 	end
 	return (pcall(delfile, path))
 end
 
-local function tryListFiles(folder)
+local function listFiles(folder)
 	if not listfiles then
 		return {}
 	end
@@ -117,6 +117,7 @@ end
 local Solace = {}
 
 local LegacyFieldNames = {
+	SafeCallback = "Callback",
 	CustomFontBold = "BoldFont",
 	CustomFont = "Font",
 	AccentColor = "Accent",
@@ -189,7 +190,7 @@ local function applyConfigAliases(config)
 	return result
 end
 
-local function createElementObject(instance, elementType, config, methods)
+local function createElement(instance, elementType, config, methods)
 	instance.Name = elementType
 	local handle = { Instance = instance, Type = elementType, Name = config and (config.Name or config.Title) }
 	for key, value in pairs(methods or {}) do
@@ -1127,7 +1128,7 @@ local function looksLikeImage(data)
 		and (string.sub(data, 1, 8) == "\137PNG\r\n\26\n" or string.sub(data, 1, 3) == "\255\216\255")
 end
 
-local function downloadIconImage(url)
+local function downloadIcon(url)
 	if downloadedIcons[url] then
 		return downloadedIcons[url]
 	end
@@ -1140,11 +1141,11 @@ local function downloadIconImage(url)
 	local fileName = string.sub((string.gsub(string.gsub(url, "^https?://", ""), "[^%w]", "_")), -80)
 	local extension = string.find(string.lower(url), "%.jpe?g") and ".jpg" or ".png"
 	local path = folder .. "/" .. fileName .. extension
-	if not looksLikeImage(tryReadFile(path)) then
+	if not looksLikeImage(readFile(path)) then
 		local ok, data = pcall(function()
 			return game:HttpGet(url)
 		end)
-		if not ok or not looksLikeImage(data) or not tryWriteFile(path, data) then
+		if not ok or not looksLikeImage(data) or not writeFile(path, data) then
 			return nil
 		end
 	end
@@ -1156,12 +1157,12 @@ local function downloadIconImage(url)
 	return nil
 end
 
-local function getIconImage(iconInput)
+local function getIcon(iconInput)
 	if type(iconInput) ~= "string" or iconInput == "" then
 		return nil
 	end
 	if string.find(iconInput, "^https?://") then
-		return downloadIconImage(iconInput)
+		return downloadIcon(iconInput)
 	end
 	if string.find(iconInput, "rbxassetid://", 1, true) then
 		return iconInput
@@ -1343,11 +1344,11 @@ end
 
 local function writeJsonFile(fileName, data)
 	ensureFolder(Solace.Folder)
-	return tryWriteFile(Solace.Folder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
+	return writeFile(Solace.Folder .. "/" .. fileName .. ".json", HttpService:JSONEncode(data))
 end
 
 local function readJsonFile(fileName)
-	local json = tryReadFile(Solace.Folder .. "/" .. fileName .. ".json")
+	local json = readFile(Solace.Folder .. "/" .. fileName .. ".json")
 	if not json then
 		return nil
 	end
@@ -1392,7 +1393,7 @@ function Solace.LoadAutoLoadSettings()
 	if
 		Solace.StartupEnabled
 		and Solace.StartupConfig ~= ""
-		and not tryReadFile(Solace.Folder .. "/" .. Solace.StartupConfig .. ".json")
+		and not readFile(Solace.Folder .. "/" .. Solace.StartupConfig .. ".json")
 	then
 		Solace.StartupConfig = ""
 		Solace.StartupEnabled = false
@@ -1508,7 +1509,7 @@ function Solace.DeleteConfig(name)
 	if not name or name == "" then
 		return false, "Config name cannot be empty"
 	end
-	if not tryDeleteFile(Solace.Folder .. "/" .. name .. ".json") then
+	if not deleteFile(Solace.Folder .. "/" .. name .. ".json") then
 		return false, "Error deleting configuration"
 	end
 	Solace.RefreshConfigList()
@@ -1517,7 +1518,7 @@ end
 
 function Solace.RefreshConfigList()
 	Solace.Configs = {}
-	for _, file in ipairs(tryListFiles(Solace.Folder)) do
+	for _, file in ipairs(listFiles(Solace.Folder)) do
 		local configName = string.match(file, "([^/\\]+)%.json$")
 		if configName and not SettingsFiles[configName] then
 			table.insert(Solace.Configs, configName)
@@ -1526,7 +1527,7 @@ function Solace.RefreshConfigList()
 	return true, Solace.Configs
 end
 
-function Solace.SafeCallback(Function, ...)
+function Solace.Callback(Function, ...)
 	if not Function then
 		return
 	end
@@ -1618,7 +1619,7 @@ local function getInterfaceParent()
 	return LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer.PlayerGui
 end
 
-local function getHttpRequestFunction()
+local function getRequest()
 	return request or http_request or (syn and syn.request) or (fluxus and fluxus.request)
 end
 
@@ -1749,8 +1750,8 @@ local function sha256(value)
 	return string.format("%08x%08x%08x%08x%08x%08x%08x%08x", table.unpack(words))
 end
 
-local function sendKeyRequest(options)
-	local requestFunction = getHttpRequestFunction()
+local function httpRequest(options)
+	local requestFunction = getRequest()
 	if not requestFunction then
 		return nil, "This executor does not support HTTP requests."
 	end
@@ -1814,7 +1815,7 @@ local function createPlatoboostProvider(provider)
 		if cachedLink and cachedAt + 600 > os.time() then
 			return true, cachedLink
 		end
-		local response, errorMessage = sendKeyRequest({
+		local response, errorMessage = httpRequest({
 			Url = host .. "/public/start",
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
@@ -1848,7 +1849,7 @@ local function createPlatoboostProvider(provider)
 			.. HttpService:UrlEncode(key)
 			.. "&nonce="
 			.. currentNonce
-		local response, errorMessage = sendKeyRequest({ Url = url, Method = "GET" })
+		local response, errorMessage = httpRequest({ Url = url, Method = "GET" })
 		busy = false
 		if not response then
 			return false, errorMessage
@@ -1862,7 +1863,7 @@ local function createPlatoboostProvider(provider)
 		end
 		if not data.valid and string.sub(key, 1, 4) == "KEY_" then
 			local redeemNonce = nonce()
-			local redeemResponse, redeemError = sendKeyRequest({
+			local redeemResponse, redeemError = httpRequest({
 				Url = host .. "/public/redeem/" .. serviceId,
 				Method = "POST",
 				Headers = { ["Content-Type"] = "application/json" },
@@ -1904,7 +1905,7 @@ local function createPandaProvider(provider)
 	local host = provider.Host or "https://pandadevelopment.net"
 	return {
 		Verify = function(key)
-			local response, errorMessage = sendKeyRequest({
+			local response, errorMessage = httpRequest({
 				Url = host
 					.. "/v2_validation?key="
 					.. HttpService:UrlEncode(key)
@@ -1927,7 +1928,7 @@ local function createPandaProvider(provider)
 			return false, data.reason or data.message or "Invalid key."
 		end,
 		Copy = function()
-			local response = sendKeyRequest({
+			local response = httpRequest({
 				Url = host .. "/getkey?service=" .. serviceId .. "&hwid=" .. hwid,
 				Method = "GET",
 			})
@@ -2143,7 +2144,7 @@ local function createSelectionBar(parent, x, selected, zIndex)
 	return selectorBar
 end
 
-local function playOpenAnimation(frame)
+local function animateOpen(frame)
 	local finalSize = frame.Size
 	local clipsDescendants = frame.ClipsDescendants
 	frame:SetAttribute("Opening", true)
@@ -2219,13 +2220,13 @@ function Solace.ValidateKeySystem(keyConfig)
 		return false, "Invalid key."
 	end
 	if keyConfig.SaveKey then
-		local savedKey = tryReadFile(keyPath)
+		local savedKey = readFile(keyPath)
 		if savedKey then
 			local valid = validate(savedKey)
 			if valid then
 				return true
 			end
-			tryDeleteFile(keyPath)
+			deleteFile(keyPath)
 		end
 	end
 	local parent = getInterfaceParent()
@@ -2393,7 +2394,7 @@ function Solace.ValidateKeySystem(keyConfig)
 	if hasProviderChoice then
 		local function providerIcon(provider)
 			if type(provider.Icon) == "string" and string.find(provider.Icon, "%w$") then
-				return getIconImage(provider.Icon)
+				return getIcon(provider.Icon)
 			end
 			return nil
 		end
@@ -2648,7 +2649,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		if valid then
 			accepted = true
 			if keyConfig.SaveKey then
-				tryWriteFile(keyPath, tostring(input.Text))
+				writeFile(keyPath, tostring(input.Text))
 			end
 			status.TextColor3 = Color3.fromRGB(140, 220, 160)
 			status.Text = message or "Key validated."
@@ -2658,7 +2659,7 @@ function Solace.ValidateKeySystem(keyConfig)
 		end
 		validating = false
 	end))
-	playOpenAnimation(panel)
+	animateOpen(panel)
 	while keyGui.Parent and not accepted and not isDestroyed do
 		task.wait(0.05)
 	end
@@ -2989,7 +2990,7 @@ function Solace.Create(config)
 	task.defer(function()
 		ProtectGui(SolaceUI)
 		SolaceUI.Parent = parent
-		playOpenAnimation(Main)
+		animateOpen(Main)
 	end)
 
 	local ResizeHandle = Solace.Instance("ImageButton", {
@@ -3608,7 +3609,7 @@ function Solace.Create(config)
 
 		local TabIcon
 		if config.Icon then
-			local resolvedIcon = getIconImage(config.Icon)
+			local resolvedIcon = getIcon(config.Icon)
 			if resolvedIcon then
 				TabIcon = Solace.Instance("ImageLabel", {
 					Parent = TabBtn,
@@ -3859,19 +3860,19 @@ function Solace.Create(config)
 
 		local tabMethods = {}
 
-		local function getElementContainer()
+		local function getContainer()
 			return Tabs[tabIndex].Container
 		end
 
-		local function nextElementOrder()
+		local function nextOrder()
 			Tabs[tabIndex].ElementOrder = Tabs[tabIndex].ElementOrder + 1
 			return Tabs[tabIndex].ElementOrder
 		end
 
 		function tabMethods.Button(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -3889,7 +3890,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -3936,7 +3937,7 @@ function Solace.Create(config)
 
 			local IconImage = nil
 			if Icon ~= "" then
-				local iconAsset = getIconImage(Icon)
+				local iconAsset = getIcon(Icon)
 				if iconAsset then
 					IconImage = Solace.Instance("ImageLabel", {
 						Parent = BtnFrame,
@@ -4206,7 +4207,7 @@ function Solace.Create(config)
 					toggleCollapseElements()
 				end
 				task.spawn(function()
-					Solace.SafeCallback(config.Callback)
+					Solace.Callback(config.Callback)
 				end)
 			end))
 
@@ -4220,13 +4221,13 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			return createElementObject(BtnFrame, "Button", config, {})
+			return createElement(BtnFrame, "Button", config, {})
 		end
 
 		function tabMethods.Toggle(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -4238,7 +4239,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4339,13 +4340,13 @@ function Solace.Create(config)
 				Toggle:SetAttribute("State", newState)
 				UpdateToggle()
 				task.spawn(function()
-					Solace.SafeCallback(config.Callback, newState)
+					Solace.Callback(config.Callback, newState)
 				end)
 			end
 
 			UpdateToggle()
 			task.spawn(function()
-				Solace.SafeCallback(config.Callback, State)
+				Solace.Callback(config.Callback, State)
 			end)
 
 			onTap({ ToggleRail, ToggleKnob, Toggle }, function()
@@ -4377,7 +4378,7 @@ function Solace.Create(config)
 				SetValue = SetValue,
 			})
 
-			return createElementObject(Toggle, "Toggle", config, {
+			return createElement(Toggle, "Toggle", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
@@ -4385,8 +4386,8 @@ function Solace.Create(config)
 
 		function tabMethods.Checkbox(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -4398,7 +4399,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4496,13 +4497,13 @@ function Solace.Create(config)
 				Checkbox:SetAttribute("State", newState)
 				UpdateCheckbox()
 				task.spawn(function()
-					Solace.SafeCallback(config.Callback, newState)
+					Solace.Callback(config.Callback, newState)
 				end)
 			end
 
 			UpdateCheckbox()
 			task.spawn(function()
-				Solace.SafeCallback(config.Callback, State)
+				Solace.Callback(config.Callback, State)
 			end)
 
 			onTap({ CheckboxBox, CheckIcon, Checkbox }, function()
@@ -4534,7 +4535,7 @@ function Solace.Create(config)
 				SetValue = SetValue,
 			})
 
-			return createElementObject(Checkbox, "Checkbox", config, {
+			return createElement(Checkbox, "Checkbox", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
@@ -4542,8 +4543,8 @@ function Solace.Create(config)
 
 		function tabMethods.Dropdown(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -4555,7 +4556,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -4669,7 +4670,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 0),
 				ZIndex = 2,
-				LayoutOrder = nextElementOrder(),
+				LayoutOrder = nextOrder(),
 				ClipsDescendants = true,
 				Visible = false,
 				Name = "List",
@@ -4718,7 +4719,7 @@ function Solace.Create(config)
 			})
 
 			local IsOpen = false
-			local dropdownId = tabIndex .. "_" .. tostring(config.Name or currentElementOrder)
+			local dropdownId = tabIndex .. "_" .. tostring(config.Name or layoutOrder)
 
 			local function ForceClose()
 				if IsOpen then
@@ -4799,7 +4800,7 @@ function Solace.Create(config)
 			local function FireCallback()
 				local value = IsMulti and SelectedValues or SelectedValue
 				task.spawn(function()
-					Solace.SafeCallback(config.Callback, value)
+					Solace.Callback(config.Callback, value)
 				end)
 			end
 
@@ -5001,7 +5002,7 @@ function Solace.Create(config)
 				SetValue = SetValue,
 			})
 
-			return createElementObject(Dropdown, "Dropdown", config, {
+			return createElement(Dropdown, "Dropdown", config, {
 				SetOptions = SetOptions,
 				SetValue = SetValue,
 				GetValue = GetValue,
@@ -5018,8 +5019,8 @@ function Solace.Create(config)
 
 		function tabMethods.Slider(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = hasDescription and 54 or 46
 
@@ -5030,7 +5031,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -5212,7 +5213,7 @@ function Solace.Create(config)
 				ValueLabel.TextTransparency = 0
 				if fireCallback then
 					task.spawn(function()
-						Solace.SafeCallback(config.Callback, value)
+						Solace.Callback(config.Callback, value)
 					end)
 				end
 			end
@@ -5348,7 +5349,7 @@ function Solace.Create(config)
 				SetValue = SetValue,
 			})
 
-			return createElementObject(Slider, "Slider", config, {
+			return createElement(Slider, "Slider", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 				SetMin = function(min)
@@ -5373,8 +5374,8 @@ function Solace.Create(config)
 
 		function tabMethods.Input(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -5386,7 +5387,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -5464,7 +5465,7 @@ function Solace.Create(config)
 			})
 
 			if hasIcon then
-				local resolvedIcon = getIconImage(config.Icon)
+				local resolvedIcon = getIcon(config.Icon)
 				if resolvedIcon then
 					Solace.Instance("ImageLabel", {
 						Parent = TextBoxFrame,
@@ -5551,7 +5552,7 @@ function Solace.Create(config)
 			local function UpdateInput()
 				local value = GetInputValue()
 				task.spawn(function()
-					Solace.SafeCallback(config.Callback, value)
+					Solace.Callback(config.Callback, value)
 				end)
 			end
 
@@ -5619,7 +5620,7 @@ function Solace.Create(config)
 				IsAutoLoadInput = config.IsAutoLoadInput,
 			})
 
-			return createElementObject(Input, "Input", config, {
+			return createElement(Input, "Input", config, {
 				SetValue = SetValue,
 				GetValue = GetInputValue,
 			})
@@ -5627,8 +5628,8 @@ function Solace.Create(config)
 
 		function tabMethods.Keybind(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -5640,7 +5641,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -5856,12 +5857,12 @@ function Solace.Create(config)
 						StopListening()
 						if not HoldMode then
 							task.spawn(function()
-								Solace.SafeCallback(config.Callback, CurrentKey)
+								Solace.Callback(config.Callback, CurrentKey)
 							end)
 						end
 						if config.ChangedCallback then
 							task.spawn(function()
-								Solace.SafeCallback(config.ChangedCallback, CurrentKey)
+								Solace.Callback(config.ChangedCallback, CurrentKey)
 							end)
 						end
 					end
@@ -5926,11 +5927,11 @@ function Solace.Create(config)
 				if HoldMode then
 					IsHolding = true
 					task.spawn(function()
-						Solace.SafeCallback(config.Callback, true)
+						Solace.Callback(config.Callback, true)
 					end)
 				else
 					task.spawn(function()
-						Solace.SafeCallback(config.Callback, CurrentKey)
+						Solace.Callback(config.Callback, CurrentKey)
 					end)
 				end
 			end))
@@ -5942,7 +5943,7 @@ function Solace.Create(config)
 				if KeyMatches(input) then
 					IsHolding = false
 					task.spawn(function()
-						Solace.SafeCallback(config.Callback, false)
+						Solace.Callback(config.Callback, false)
 					end)
 				end
 			end))
@@ -5977,7 +5978,7 @@ function Solace.Create(config)
 				SetValue = SetValue,
 			})
 
-			return createElementObject(KeybindFrame, "Keybind", config, {
+			return createElement(KeybindFrame, "Keybind", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 				SetKey = SetValue,
@@ -5987,8 +5988,8 @@ function Solace.Create(config)
 
 		function tabMethods.ColorPicker(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local hasDescription = config.Description and config.Description ~= ""
 			local frameHeight = 46
 
@@ -6003,7 +6004,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, frameHeight),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -6092,7 +6093,7 @@ function Solace.Create(config)
 				if fireCallback then
 					local color3, alpha = CurrentColor, CurrentTransparency
 					task.spawn(function()
-						Solace.SafeCallback(config.Callback, color3, alpha)
+						Solace.Callback(config.Callback, color3, alpha)
 					end)
 				end
 			end
@@ -6530,7 +6531,7 @@ function Solace.Create(config)
 				end)
 
 				UpdateDialog()
-				playOpenAnimation(Dialog)
+				animateOpen(Dialog)
 			end
 
 			trackConnection(Swatch.MouseButton1Click:Connect(OpenDialog))
@@ -6550,7 +6551,7 @@ function Solace.Create(config)
 			end
 
 			task.spawn(function()
-				Solace.SafeCallback(config.Callback, CurrentColor, CurrentTransparency)
+				Solace.Callback(config.Callback, CurrentColor, CurrentTransparency)
 			end)
 
 			targetContainer.CanvasPosition = Vector2.zero
@@ -6573,7 +6574,7 @@ function Solace.Create(config)
 				SetValue = SetValue,
 			})
 
-			return createElementObject(PickerFrame, "ColorPicker", config, {
+			return createElement(PickerFrame, "ColorPicker", config, {
 				SetValue = SetValue,
 				GetValue = GetValue,
 			})
@@ -6583,8 +6584,8 @@ function Solace.Create(config)
 
 		function tabMethods.Label(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 
 			local LabelFrame = Solace.Instance("Frame", {
 				Parent = targetContainer,
@@ -6594,7 +6595,7 @@ function Solace.Create(config)
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 40),
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -6604,7 +6605,7 @@ function Solace.Create(config)
 
 			local iconOffset = 0
 			if config.Icon then
-				local resolvedIcon = getIconImage(config.Icon)
+				local resolvedIcon = getIcon(config.Icon)
 				if resolvedIcon then
 					Solace.Instance("ImageLabel", {
 						Parent = LabelFrame,
@@ -6651,7 +6652,7 @@ function Solace.Create(config)
 				return LabelText.Text
 			end
 
-			return createElementObject(LabelFrame, "Label", config, {
+			return createElement(LabelFrame, "Label", config, {
 				SetValue = SetText,
 				GetValue = GetText,
 				SetText = SetText,
@@ -6661,8 +6662,8 @@ function Solace.Create(config)
 
 		function tabMethods.Section(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 
 			local Section = Solace.Instance("Frame", {
 				Parent = targetContainer,
@@ -6670,7 +6671,7 @@ function Solace.Create(config)
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 26),
 				ZIndex = 2,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 				BorderSizePixel = 0,
 				BorderColor3 = Color3.fromRGB(55, 55, 55),
 				Name = "Section",
@@ -6679,7 +6680,7 @@ function Solace.Create(config)
 			local iconOffset = 0
 			local SectionIcon = nil
 			if config.Icon then
-				local resolvedIcon = getIconImage(config.Icon)
+				local resolvedIcon = getIcon(config.Icon)
 				if resolvedIcon then
 					local useGradient = config.IconGradient and config.IconGradient.Enabled
 					SectionIcon = Solace.Instance("ImageLabel", {
@@ -6735,13 +6736,13 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			return createElementObject(Section, "Section", config, {})
+			return createElement(Section, "Section", config, {})
 		end
 
 		function tabMethods.Paragraph(config)
 			config = applyConfigAliases(config)
-			local targetContainer = getElementContainer()
-			local currentElementOrder = nextElementOrder()
+			local targetContainer = getContainer()
+			local layoutOrder = nextOrder()
 			local formatText = config.FormatText or false
 
 			local function ProcessLineBreaks(text)
@@ -6768,7 +6769,7 @@ function Solace.Create(config)
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				ZIndex = 1,
-				LayoutOrder = currentElementOrder,
+				LayoutOrder = layoutOrder,
 			})
 
 			Solace.Instance("UICorner", {
@@ -6829,7 +6830,7 @@ function Solace.Create(config)
 
 			table.insert(Tabs[tabIndex].Elements, element)
 
-			return createElementObject(ParagraphFrame, "Paragraph", config, {
+			return createElement(ParagraphFrame, "Paragraph", config, {
 				SetName = SetTitle,
 				SetDescription = SetContent,
 				SetTitle = SetTitle,
@@ -7022,7 +7023,7 @@ function Solace.Create(config)
 		}
 
 		for elementName, methodName in pairs(addMethodNames) do
-			local createElement = tabMethods[elementName]
+			local buildElement = tabMethods[elementName]
 			tabMethods[methodName] = function(id, options)
 				if type(id) == "table" then
 					options = id
@@ -7039,11 +7040,11 @@ function Solace.Create(config)
 						userCallback(...)
 					end
 					for _, listener in ipairs(changeListeners) do
-						Solace.SafeCallback(listener, ...)
+						Solace.Callback(listener, ...)
 					end
 				end
 
-				local element = createElement(options)
+				local element = buildElement(options)
 				if element then
 					element.OnChanged = function(first, listener)
 						if first ~= element then
